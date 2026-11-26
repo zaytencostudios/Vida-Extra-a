@@ -1,0 +1,10 @@
+import { renderTree, renderProp, renderVehicle } from '../src/art/propArt.js';
+const out = document.getElementById('out');
+const add = (r) => { r.canvas.style.width = r.width*3+'px'; out.appendChild(r.canvas); };
+for (const t of ['oak','round','pine','birch','bush']) add(renderTree(t,1,3));
+for (const t of ['lamp','traffic_light','bench','bin','hydrant','mailbox','hedge','vending','planter']) add(renderProp({type:t,rot:0}));
+add(renderProp({type:'fountain',w:2,d:2})); add(renderProp({type:'umbrella_table'})); add(renderProp({type:'kiosk',w:2,d:2}));
+add(renderProp({type:'busstop',w:3,d:1})); add(renderProp({type:'slide',w:1,d:3})); add(renderProp({type:'swings',w:2,d:1}));
+add(renderProp({type:'hoop',rot:0})); add(renderProp({type:'goal',w:2,d:1})); add(renderProp({type:'picnic',w:2,d:1}));
+out.appendChild(document.createElement('br'));
+for (const m of ['sedan','hatch','suv','taxi','van','bus']) for (const d of [0,1,2,3]) add(renderVehicle(m, 1, d));

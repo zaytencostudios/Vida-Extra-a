@@ -1,0 +1,27 @@
+{
+  "name": "vida-extrana",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Simulación de vida multijugador en pixel art isométrico para navegador.",
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace client",
+    "dev:server": "npm run dev --workspace server",
+    "build": "npm run build --workspace client",
+    "start": "npm run start --workspace server",
+    "test": "vitest run",
+    "preview": "npm run preview --workspace client",
+    "test:db": "bash scripts/test-db.sh"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

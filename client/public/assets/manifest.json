@@ -1,0 +1,4 @@
+{
+  "_comentario": "Sustituye cualquier sprite procedural por un PNG propio. Ejemplo: \"prop:bench\": { \"file\": \"props/banco.png\", \"originX\": 32, \"originY\": 40 }. Claves: building:<tipo>, tree:<tipo>, prop:<tipo>, vehicle:<modelo>. Ver README.",
+  "overrides": {}
+}

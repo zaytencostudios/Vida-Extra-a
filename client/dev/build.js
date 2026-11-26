@@ -1,0 +1,13 @@
+import { renderEdge, renderFurniture, floorTile } from '../src/art/buildArt.js';
+import { FURNITURE, FLOOR_TYPES } from '@vida/shared';
+const out = document.getElementById('out');
+const add = (c, z = 3) => { c.style.width = c.width * z + 'px'; out.appendChild(c); };
+for (const f of FURNITURE) add(renderFurniture(f.id, 0, f.colors?.[0]).canvas);
+out.appendChild(document.createElement('br'));
+for (const r of [0,1,2,3]) add(renderFurniture('sofa', r, '#8c3a46').canvas);
+for (const r of [0,1,2,3]) add(renderFurniture('bed_double', r, '#4f86c6').canvas);
+out.appendChild(document.createElement('br'));
+for (const k of ['wall','door','window','fence']) for (const o of ['h','v']) add(renderEdge(k, o, '#c9d6c3', false).canvas);
+for (const k of ['wall','door']) add(renderEdge(k, 'h', '#c9d6c3', true).canvas);
+out.appendChild(document.createElement('br'));
+for (const f of FLOOR_TYPES) add(floorTile(f.id), 2);
