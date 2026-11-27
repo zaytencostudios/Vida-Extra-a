@@ -11,6 +11,9 @@ import {
   validateMove,
   validateTeleport,
   PLAYER_SOCIAL,
+  COUPLE_STEPS,
+  coupleStepBlocked,
+  applyCoupleStep,
 } from '@vida/shared';
 
 const scrypt = promisify(_scrypt);
@@ -60,6 +63,7 @@ class Room {
       time: { day: st.time?.day || 1, minutes: st.time?.minutes ?? 8 * 60 },
       weather: st.weather || 'despejado',
       properties: st.properties || {},
+      couples: st.couples || {}, // parejas entre jugadores y sus hijos
     };
     this.players = new Map(); // userId → jugador
     this.unblocked = new Set(); // carteles «Se vende» retirados (terrenos comprados)
@@ -88,11 +92,11 @@ class Room {
   }
 
   publicPlayer(p) {
-    return { id: p.uid, name: p.name, user: p.user, ap: p.ap, x: p.x, y: p.y, dir: p.dir, anim: p.anim, role: p.role };
+    return { id: p.uid, name: p.name, user: p.user, ap: p.ap, x: p.x, y: p.y, dir: p.dir, anim: p.anim, role: p.role, jail: p.jail || null };
   }
 
   roster() {
-    return [...this.players.values()].map((p) => ({ id: p.uid, name: p.name, user: p.user, role: p.role }));
+    return [...this.players.values()].map((p) => ({ id: p.uid, name: p.name, user: p.user, role: p.role, jail: p.jail || null }));
   }
 
   /** Avanza el reloj y el clima compartidos. */
@@ -284,7 +288,7 @@ export function attachMultiplayer(ctx) {
         io.to(r.id).emit('room:roster', r.roster());
         ok(cb, {
           world: r.meta(role),
-          shared: { properties: r.shared.properties, ...r.timeMsg() },
+          shared: { properties: r.shared.properties, couples: r.shared.couples, ...r.timeMsg() },
           me: saved,
           you: me.id,
           players: [...r.players.values()].filter((p) => p !== player).map((p) => r.publicPlayer(p)),
@@ -402,6 +406,69 @@ export function attachMultiplayer(ctx) {
       if (!from) return;
       if (accept) io.to(room.id).emit('social:do', { from: req.from, to: me.id, kind: req.kind });
       else io.to(from.sid).emit('social:no', { by: me.id, name: player.name, kind: req.kind });
+    });
+
+    // ───── parejas entre jugadores (con aceptación) ─────
+    socket.on('rel:ask', ({ to, kind } = {}, cb) => {
+      if (!room || !player) return fail(cb, 'Sin mundo');
+      const target = room.players.get(to);
+      const day = room.shared.time.day;
+      if (!COUPLE_STEPS[kind]) return fail(cb, 'No disponible');
+      const why = coupleStepBlocked(room.shared.couples, me.id, to, kind, day);
+      if (why) return fail(cb, why);
+      if (kind === 'break_up') {
+        room.shared.couples = applyCoupleStep(room.shared.couples, me.id, to, kind, day);
+        room.dirty = true;
+        io.to(room.id).emit('couples', room.shared.couples);
+        io.to(room.id).emit('rel:done', { from: me.id, to, kind, fromName: player.name, toName: target?.name || '' });
+        return ok(cb, {});
+      }
+      if (!target) return fail(cb, 'Esa persona no está conectada.');
+      if (Math.hypot(target.x - player.x, target.y - player.y) > 6) return fail(cb, 'Acércate más a esa persona.');
+      const id = randomUUID();
+      room.pending.set(id, { from: me.id, to, kind, rel: true });
+      setTimeout(() => room?.pending.delete(id), 30000);
+      io.to(target.sid).emit('rel:ask', { id, from: me.id, name: player.name, kind });
+      ok(cb, { asked: true });
+    });
+
+    socket.on('rel:answer', ({ id, accept } = {}) => {
+      if (!room) return;
+      const req = room.pending.get(id);
+      if (!req || !req.rel || req.to !== me.id) return;
+      room.pending.delete(id);
+      const from = room.players.get(req.from);
+      if (!accept) return from && io.to(from.sid).emit('rel:no', { by: me.id, name: player.name, kind: req.kind });
+      const day = room.shared.time.day;
+      if (coupleStepBlocked(room.shared.couples, req.from, me.id, req.kind, day)) return;
+      room.shared.couples = applyCoupleStep(room.shared.couples, req.from, me.id, req.kind, day, Math.floor(Math.random() * 1e9));
+      room.dirty = true;
+      io.to(room.id).emit('couples', room.shared.couples);
+      io.to(room.id).emit('rel:done', { from: req.from, to: me.id, kind: req.kind, fromName: from?.name || '', toName: player.name });
+    });
+
+    // ───── cárcel y fianzas entre jugadores ─────
+    socket.on('jail:status', ({ jailed, bail } = {}) => {
+      if (!room || !player) return;
+      player.jail = jailed ? { bail: Math.max(0, Math.min(100000, Math.floor(Number(bail) || 0))) } : null;
+      io.to(room.id).emit('room:roster', room.roster());
+    });
+
+    socket.on('bail:request', () => {
+      if (!room || !player?.jail) return;
+      socket.to(room.id).emit('bail:request', { from: me.id, name: player.name, bail: player.jail.bail });
+    });
+
+    socket.on('bail:pay', ({ to } = {}, cb) => {
+      if (!room || !player) return fail(cb, 'Sin mundo');
+      const target = room.players.get(to);
+      if (!target?.jail) return fail(cb, 'Esa persona ya no está en la cárcel.');
+      if (to === me.id) return fail(cb, 'Usa el botón de pagar tu fianza.');
+      const amount = target.jail.bail;
+      target.jail = null;
+      io.to(target.sid).emit('bail:paid', { from: me.id, name: player.name, amount });
+      io.to(room.id).emit('room:roster', room.roster());
+      ok(cb, { amount });
     });
 
     // transferencias de dinero entre jugadores

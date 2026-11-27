@@ -169,6 +169,39 @@ describe('servidor multijugador', () => {
     expect(r.ok).toBe(true);
   });
 
+  it('parejas entre jugadores: pareja, compromiso, boda y bebé', async () => {
+    const steps = ['ask_out', 'propose', 'marry', 'baby'];
+    for (const kind of steps) {
+      const ask = next(b, 'rel:ask');
+      const r = await call(a, 'rel:ask', { to: 'g-bbbbbbbb-2222', kind });
+      expect(r.ok, kind + ': ' + r.error).toBe(true);
+      const q = await ask;
+      expect(q.kind).toBe(kind);
+      const done = next(a, 'couples');
+      b.emit('rel:answer', { id: q.id, accept: true });
+      await done;
+    }
+    const room = srv.mp.rooms.get(worldId);
+    const couple = Object.values(room.shared.couples)[0];
+    expect(couple.s).toBe('casados');
+    expect(couple.children).toHaveLength(1);
+    // no se puede tener otra pareja ni otro bebé el mismo día
+    expect((await call(a, 'rel:ask', { to: 'g-bbbbbbbb-2222', kind: 'baby' })).error).toMatch(/días/);
+  });
+
+  it('fianza pagada por otro jugador', async () => {
+    b.emit('jail:status', { jailed: true, bail: 2400 });
+    const req = next(a, 'bail:request');
+    await new Promise((r) => setTimeout(r, 100));
+    b.emit('bail:request');
+    expect((await req).bail).toBe(2400);
+    const paid = next(b, 'bail:paid');
+    const r = await call(a, 'bail:pay', { to: 'g-bbbbbbbb-2222' });
+    expect(r).toMatchObject({ ok: true, amount: 2400 });
+    expect((await paid).name).toBe('Ana Ruiz');
+    expect((await call(a, 'bail:pay', { to: 'g-bbbbbbbb-2222' })).ok).toBe(false);
+  });
+
   it('respeta el máximo de jugadores', async () => {
     const c = await client('C', 'cccccccc-3333');
     const d = await client('D', 'dddddddd-4444');

@@ -1,4 +1,4 @@
-import { NET, PLAYER_SOCIAL, MAP_VERSION, dirFromVector, applyEffects } from '@vida/shared';
+import { NET, PLAYER_SOCIAL, MAP_VERSION, dirFromVector, applyEffects, COUPLE_STEPS, coupleKey, coupleOf, coupleStepBlocked } from '@vida/shared';
 import { Character } from '../entities/Character.js';
 import { artService } from '../art/ArtService.js';
 import { appearanceKey, normalizeAppearance, PLAYER_ANIMS } from '../art/characterArt.js';
@@ -90,6 +90,7 @@ export class Multiplayer {
     this.lastSent = null;
     this.saveT = 0;
     this.initial = online;
+    this.couples = online.shared?.couples || {};
   }
 
   start() {
@@ -140,6 +141,19 @@ export class Multiplayer {
       s.setMoney(s.money + amount);
       toast(`${name} te envió § ${amount.toLocaleString('es')}`, 'ok', 3500);
     });
+    // ───── parejas entre jugadores ─────
+    on('couples', (c) => {
+      this.couples = c || {};
+      this.rosterModal?.render?.();
+    });
+    on('rel:ask', (q) => this.onRelAsk(q));
+    on('rel:done', (d) => this.onRelDone(d));
+    on('rel:no', ({ name, kind }) => toast(`${name} dijo que no: ${COUPLE_STEPS[kind]?.label.toLowerCase()}`, 'info', 3000));
+    // ───── fianzas ─────
+    on('bail:request', ({ from, name, bail }) =>
+      askPrompt(`${name} está en la cárcel y te pide que pagues su fianza (§ ${bail.toLocaleString('es')})`, (yes) => yes && this.payBail(from, name, bail), 20000)
+    );
+    on('bail:paid', ({ name }) => s.careers.release(`${name} pagó tu fianza. ¡Eres libre!`));
     on('kicked', (msg) => {
       toast(msg, 'warn', 5000);
       this.leaveToMenu(false);
@@ -190,6 +204,8 @@ export class Multiplayer {
     for (const p of r.players) this.addRemote(p);
     for (const [lotId, prop] of Object.entries(r.shared.properties || {})) s.properties.applyRemote(lotId, prop);
     this.applyTime(r.shared);
+    this.couples = r.shared.couples || {};
+    if (s.careers.jailed) this.jailStatus(true, s.careers.bailAmount());
     this.lastSent = null;
     toast('Conexión recuperada', 'ok', 1800);
   }
@@ -275,7 +291,104 @@ export class Multiplayer {
           toast(`Enviaste § ${amt.toLocaleString('es')} a ${r.name}`, 'ok');
         },
       });
+    // pareja, compromiso, boda, bebé
+    const c = this.couples[coupleKey(this.you, r.id)];
+    const day = s.clock.day;
+    for (const [kind, S] of Object.entries(COUPLE_STEPS)) {
+      const st = c?.s || 'none';
+      if (kind === 'break_up' ? st === 'none' : S.from !== st) continue;
+      const why = this.coupleCheck(r, kind, day);
+      opts.push({
+        label: S.label + (S.cost ? ` (§ ${S.cost.toLocaleString('es')})` : '') + (kind === 'baby' ? ' 👶' : ' ❤'),
+        right: why ? '🔒' : '',
+        run: async () => {
+          const w = this.coupleCheck(r, kind, s.clock.day);
+          if (w) return toast(w, 'info', 3000);
+          const res = await net.call('rel:ask', { to: r.id, kind });
+          if (!res.ok) return toast(res.error, 'warn', 3000);
+          if (res.asked) toast(`Esperando la respuesta de ${r.name}…`, 'info', 2200);
+        },
+      });
+    }
     s.choices.open(r.name, opts);
+  }
+
+  /** Comprobaciones locales antes de pedir un paso de pareja (anillo, dinero, cariño). */
+  coupleCheck(r, kind, day) {
+    const s = this.scene;
+    const S = COUPLE_STEPS[kind];
+    const why = coupleStepBlocked(this.couples, this.you, r.id, kind, day);
+    if (why) return why;
+    if (S.minR && (s.relations.rels['pl:' + r.id]?.r || 0) < S.minR) return `Necesitáis más romance (coquetear, besos…).`;
+    if (S.needs && !s.life.has(S.needs)) return 'Necesitas un anillo de compromiso (centro comercial o tienda en línea).';
+    if (S.cost && s.money < S.cost) return `La boda cuesta § ${S.cost.toLocaleString('es')}.`;
+    return null;
+  }
+
+  nameOf(id) {
+    return this.remotes.get(id)?.name || this.roster.find((p) => p.id === id)?.name || 'tu pareja';
+  }
+
+  myCouple() {
+    return coupleOf(this.couples, this.you);
+  }
+
+  onRelAsk({ id, name, kind }) {
+    const text = {
+      ask_out: `${name} quiere que seáis pareja ❤`,
+      propose: `💍 ${name} te pide matrimonio. ¿Aceptas?`,
+      marry: `${name} quiere celebrar la boda ahora 💒`,
+      baby: `${name} quiere tener un bebé contigo 👶`,
+    }[kind];
+    askPrompt(text || `${name}: ${COUPLE_STEPS[kind]?.label}`, (accept) => net.emit('rel:answer', { id, accept }), 25000);
+  }
+
+  onRelDone({ from, to, kind, fromName, toName }) {
+    const s = this.scene;
+    const mine = from === this.you || to === this.you;
+    const other = from === this.you ? toName : fromName;
+    if (!mine) {
+      if (kind === 'marry') this.chat.add({ system: true, text: `💒 ¡${fromName} y ${toName} se casaron!` });
+      return;
+    }
+    // quien lo propuso pone el anillo y paga la boda
+    if (from === this.you && kind === 'propose') s.life.take('anillo');
+    if (from === this.you && kind === 'marry') s.economy.pay(COUPLE_STEPS.marry.cost, `Boda con ${other}`);
+    const rel = s.relations.rel('pl:' + (from === this.you ? to : from));
+    rel.name = other;
+    const msg = {
+      ask_out: `¡${other} y tú ahora sois pareja! ❤`,
+      propose: `💍 ¡Estáis prometidos! ${other} dijo que sí.`,
+      marry: `💒 ¡Felicidades! Te casaste con ${other}.`,
+      baby: `👶 ¡Habéis tenido un bebé! Lo verás en tu casa.`,
+      break_up: `Tú y ${other} habéis terminado.`,
+    }[kind];
+    toast(msg, kind === 'break_up' ? 'info' : 'ok', 5000);
+    if (kind !== 'break_up') {
+      s.player.setEmote('dance');
+      s.time.delayedCall(2000, () => s.player.setEmoteOff());
+      s.bubbles.say(s.player, '❤ ❤', 2000);
+    }
+    s.saveGame();
+  }
+
+  // ───── cárcel ─────
+  jailStatus(jailed, bail = 0) {
+    net.emit('jail:status', { jailed, bail });
+  }
+
+  requestBail() {
+    net.emit('bail:request');
+    toast('Pediste a los demás jugadores que paguen tu fianza', 'info', 2600);
+  }
+
+  async payBail(id, name, bail) {
+    const s = this.scene;
+    if (s.money < bail) return toast('No te alcanza para pagar esa fianza', 'warn');
+    const res = await net.call('bail:pay', { to: id });
+    if (!res.ok) return toast(res.error, 'warn');
+    s.economy.pay(res.amount, `Fianza de ${name}`);
+    toast(`Pagaste la fianza de ${name} (§ ${res.amount.toLocaleString('es')})`, 'ok', 3500);
   }
 
   onAsk({ id, name, kind }) {

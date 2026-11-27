@@ -42,6 +42,9 @@ export function normalizeRels(rels) {
     out[id] = { r: Math.max(0, Math.min(100, Number(v.r) || 0)), s: STATUSES[v.s] ? v.s : 'none', since: v.since || 0, call: v.call || 0, gift: v.gift || 0 };
     // relaciones con otros jugadores (multijugador): amistad propia y nombre
     if (id.startsWith('pl:')) Object.assign(out[id], { f: Math.max(0, Math.min(60, Number(v.f) || 0)), name: String(v.name || '').slice(0, 40) });
+    // hijos con un vecino (pareja casada)
+    if (Array.isArray(v.kids)) out[id].kids = v.kids.slice(0, 4).filter((k) => k && k.id).map((k) => ({ id: String(k.id), seed: Number(k.seed) || 1, name: String(k.name || ''), first: String(k.first || ''), gender: k.gender === 'mujer' ? 'mujer' : 'hombre', born: Number(k.born) || 0 }));
+    if (v.seen) out[id].seen = v.seen;
   }
   return out;
 }

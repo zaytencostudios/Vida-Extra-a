@@ -8,6 +8,7 @@ import { Careers } from '../systems/Careers.js';
 import { openJobs } from '../ui/CareerUI.js';
 import { Life } from '../systems/Life.js';
 import { Economy } from '../systems/Economy.js';
+import { Family } from '../systems/Family.js';
 import { Relations } from '../systems/Relations.js';
 import { ChoiceMenu, NeedsWidget, openInventory, openShop } from '../ui/LifeUI.js';
 import { openPhone, openRelations, openBusStops } from '../ui/PhoneUI.js';
@@ -269,6 +270,7 @@ export class WorldScene extends Phaser.Scene {
     this.life = new Life(this, save);
     this.economy = new Economy(this, save);
     this.relations = new Relations(this, save);
+    this.family = new Family(this);
     this.choices = new ChoiceMenu();
     this.needsWidget = new NeedsWidget(() => openInventory(this.life, { onUse: (id) => this.life.use(id), onDrop: (id) => this.life.drop(id) }));
     this.hud.attachNeeds(this.needsWidget);
@@ -538,7 +540,10 @@ export class WorldScene extends Phaser.Scene {
 
   /** ¿El jugador está ocupado (trabajando, en la cárcel, en una actividad o viajando)? */
   isBusy() {
-    return !!(this.careers?.busy || this.life?.busy || this.economy?.traveling);
+    const c = this.careers;
+    // preso dentro de la cárcel: puedes caminar e interactuar dentro
+    const inJail = c?.jailed && this.inside?.type === 'jail';
+    return !!((c?.busy && !inJail) || this.life?.busy || this.economy?.traveling);
   }
 
   /** Vecinos bajo control de Relations con los que se puede hablar (acompañante, pareja en casa). */
@@ -588,6 +593,19 @@ export class WorldScene extends Phaser.Scene {
               onClick: () => {
                 const r = R.milestone(npc, k);
                 say(r.line);
+                menu();
+              },
+            });
+          }
+          if (rel.s === 'casados') {
+            const why = this.family.canHaveBabyWith(npc);
+            list.push({
+              label: 'Tener un bebé 👶',
+              disabled: !!why,
+              hint: why || '',
+              onClick: () => {
+                this.family.babyWithNpc(npc);
+                say(why ? '…' : '¡Vamos a ser papás! ❤');
                 menu();
               },
             });
@@ -863,6 +881,8 @@ export class WorldScene extends Phaser.Scene {
       const a = this.asAction(b.name, this.doorOptions(b));
       if (a) return a;
     }
+    const kid = this.family.nearest(pl.x, pl.y);
+    if (kid) return { text: `Jugar con ${kid.child.first}`, run: () => this.family.play(kid) };
     const rp = this.mp?.remoteNear(pl.x, pl.y);
     if (rp) return { text: `Interactuar con ${rp.name}`, run: () => this.mp.openSocial(rp) };
     const npc = this.peds.nearest(pl.x, pl.y, 1.7);
@@ -923,6 +943,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.dialog?.isOpen) return;
     if (this.paused && a !== 'pause') return;
     if (this.isBusy() && !['pause', 'zoomIn', 'zoomOut', 'recenter'].includes(a)) return;
+    if (this.careers.jailed && ['map', 'build', 'phone'].includes(a)) return toast('En la cárcel no puedes hacer eso', 'info', 1800);
     if (this.inside && ['map', 'build'].includes(a)) return toast('Sal del edificio primero', 'info', 1800);
     if (this.choices?.isOpen && a !== 'pause') return;
     if (this.build?.active) {
@@ -1015,9 +1036,22 @@ export class WorldScene extends Phaser.Scene {
   // ───────────── Interiores ─────────────
 
   /** Entra en un edificio (se abre su interior encima de la ciudad). */
-  enterInterior(b) {
-    if (this.inside || this.isBusy()) return;
-    if (this.police.wanted > 0) return toast('La policía te busca: no puedes esconderte ahí', 'warn', 2600);
+  /** La cárcel, junto a la comisaría (mismo acceso). */
+  jailBuilding(st) {
+    return { id: st.id + 100000, type: 'jail', name: 'Cárcel de Villa Aurora', door: st.door, station: st };
+  }
+
+  /** Pasa de un interior a otro sin salir a la calle (comisaría → cárcel). */
+  switchInterior(b) {
+    this.exitInterior();
+    this.enterInterior(b);
+  }
+
+  enterInterior(b, opts = {}) {
+    if (this.inside && !opts.jailed) return;
+    if (this.inside) this.exitInterior();
+    if (!opts.jailed && this.isBusy()) return;
+    if (!opts.jailed && this.police.wanted > 0) return toast('La policía te busca: no puedes esconderte ahí', 'warn', 2600);
     const p = this.player;
     p.stop();
     p.standUp();
@@ -1027,14 +1061,16 @@ export class WorldScene extends Phaser.Scene {
     p.visible = false;
     p.hidden = true;
     this.inside = b;
-    this.choices.close();
-    this.cameras.main.fadeOut(220, 10, 14, 30);
-    this.cameras.main.once('camerafadeoutcomplete', () => {
+    this.choices?.close();
+    const launch = () => {
       if (this.inside !== b) return;
       this.cameras.main.setVisible(false);
-      this.scene.launch('interior', { building: b, world: this });
+      this.scene.launch('interior', { building: b, world: this, jailed: !!opts.jailed });
       this.interior = this.scene.get('interior');
-    });
+    };
+    if (opts.instant) return launch();
+    this.cameras.main.fadeOut(220, 10, 14, 30);
+    this.cameras.main.once('camerafadeoutcomplete', launch);
   }
 
   /** Sale del edificio a la acera, frente a la puerta. */
@@ -1193,6 +1229,7 @@ export class WorldScene extends Phaser.Scene {
         this.life.update(dt);
         this.economy.update();
         this.relations.update(dt);
+        this.family.update(dt);
       }
       this.weather.update(dt, this.clock, this.cameras.main);
     }
@@ -1251,6 +1288,7 @@ export class WorldScene extends Phaser.Scene {
     this.careers?.destroy();
     this.life?.destroy();
     this.relations?.destroy();
+    this.family?.destroy();
     this.choices?.close();
     this.touch?.destroy();
     this.mp?.destroy();

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { generateCity } from '@vida/shared';
 import { artService } from '../art/ArtService.js';
 import { WorldRenderer } from '../world/WorldRenderer.js';
-import { randomAppearance, policeAppearance, thiefAppearance, appearanceKey, PLAYER_ANIMS, NPC_ANIMS } from '../art/characterArt.js';
+import { randomAppearance, policeAppearance, thiefAppearance, prisonerAppearance, appearanceKey, PLAYER_ANIMS, NPC_ANIMS } from '../art/characterArt.js';
 import { vehicleKey, vehicleColor } from '../systems/Traffic.js';
 import { TrafficSim, TRAFFIC_CARS, NPC_LOOKS } from '@vida/shared';
 import { MENU_ROUTE } from './menuRoute.js';
@@ -81,11 +81,11 @@ export class BootScene extends Phaser.Scene {
     }
     // Policías y ladrones: aspectos propios y animación de correr (persecuciones)
     const CHASE_ANIMS = [...NPC_ANIMS, 'run'];
-    for (const [kind, make, n] of [['police', policeAppearance, light ? LOW.police : 8], ['thief', thiefAppearance, light ? LOW.thieves : 6]]) {
+    for (const [kind, make, n] of [['police', policeAppearance, light ? LOW.police : 8], ['thief', thiefAppearance, light ? LOW.thieves : 6], ['prisoner', prisonerAppearance, light ? 2 : 4]]) {
       const keys = [];
       const aps = [];
       for (let i = 0; i < n; i++) {
-        const ap = make(900 + i * 17 + (kind === 'thief' ? 500 : 0));
+        const ap = make(900 + i * 17 + ({ thief: 500, prisoner: 1500 }[kind] || 0));
         const key = `chr:${kind}:${appearanceKey(ap)}`;
         keys.push(key);
         aps.push(ap);
@@ -119,7 +119,7 @@ export class BootScene extends Phaser.Scene {
         })
       )
     );
-    for (const k of [...npcKeys, ...this.registry.get('policeKeys'), ...this.registry.get('thiefKeys'), playerKey]) artService.createCharacterAnims(this.anims, k);
+    for (const k of [...npcKeys, ...this.registry.get('policeKeys'), ...this.registry.get('thiefKeys'), ...this.registry.get('prisonerKeys'), playerKey]) artService.createCharacterAnims(this.anims, k);
     loading.progress(1, 'Listo');
     this.scene.start('world', { mode: 'menu' });
   }

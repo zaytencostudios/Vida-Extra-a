@@ -1,6 +1,6 @@
 import { h, icon, modal } from './dom.js';
 import { toast } from './Toast.js';
-import { ITEMS, SHOPS, billDue, businessIncome, upgradeCost, BUSINESS_MAX_LEVEL, BUS_FARE, busMinutes, INVITES, STATUSES, FRIEND_LEVELS } from '@vida/shared';
+import { ITEMS, SHOPS, billDue, businessIncome, upgradeCost, BUSINESS_MAX_LEVEL, BUS_FARE, busMinutes, INVITES, STATUSES, FRIEND_LEVELS, childStage } from '@vida/shared';
 
 const money = (v) => '§ ' + Math.round(v).toLocaleString('es');
 const DELIVERY_FEE = 25;
@@ -246,11 +246,28 @@ export function openRelations(scene) {
     const p = pid && scene.relations.npc(pid);
     m.body.append(
       h('p', { class: 'muted small' }, 'Amistad (verde) y romance (rosa). Las interacciones dependen de cómo os llevéis, de su personalidad y de tu estado de ánimo: pueden aceptar o rechazar. ', p ? `Tu pareja: ${p.profile.name}.` : 'No tienes pareja.'),
+      ...[familyBlock(scene)].filter(Boolean),
       relationsList(scene, m, render)
     );
   };
   render();
   return m;
+}
+
+/** Hijos (con un vecino o con otro jugador en línea). */
+function familyBlock(scene) {
+  const kids = scene.family?.children() || [];
+  if (!kids.length) return null;
+  return h(
+    'div',
+    { class: 'family-block' },
+    h('h3', { class: 'section-title' }, `Tus hijos (${kids.length})`),
+    ...kids.map((k) => {
+      const st = childStage(k, scene.clock.day);
+      return h('div', { class: 'rel' }, h('div', { class: 'rel-main' }, h('b', {}, `👶 ${k.first}`), h('div', { class: 'muted small' }, `${st.label} · ${st.age} ${st.age === 1 ? 'día' : 'días'} · con ${k.parent}`)));
+    }),
+    h('p', { class: 'muted small' }, 'Viven en tu casa: ve allí para verlos y jugar con ellos (tecla E).')
+  );
 }
 
 /** Selector de destino del autobús. */

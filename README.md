@@ -311,6 +311,14 @@ Limitación: los edificios de la ciudad (tiendas, oficinas…) siguen siendo só
 - **Exámenes de trabajo:** los empleos legales piden aprobar un examen de **5 preguntas** sobre el oficio (hay que acertar **4**). Se hace desde la bolsa de trabajo (`J`) o pidiendo trabajo en el mostrador del lugar. Si suspendes, puedes repetirlo al día siguiente. Los cajeros y empleados de banco tienen además una cuenta de cambio.
 - Código: `shared/src/interiors.js` (planos de los interiores, con pruebas de que nada se solapa y todo es accesible), `shared/src/exams.js` (preguntas), `client/src/scenes/InteriorScene.js` y `openExam` en `client/src/ui/CareerUI.js`.
 
+### ✅ Cárcel, fianzas y familias
+
+- **Cárcel de Villa Aurora:** al ser arrestado entras en ella (junto a la comisaría) y empiezas en tu celda. Hay celdas con camas e inodoros, comedor, patio, **presos con uniforme naranja** con los que puedes hablar y **guardias**. Puedes caminar por dentro, pero la puerta está cerrada hasta que cumplas la condena o pagues la fianza. En la cárcel no puedes usar el móvil, el mapa ni el modo construcción.
+- **Fianza:** la pagas tú (panel de arriba o mostrador del guardia) o **pides ayuda**: tus amigos vecinos y tu pareja pueden pagarla (según cómo os llevéis, una vez por condena) y, en línea, los demás jugadores reciben un aviso para pagarla. También se puede pagar desde la lista de jugadores o visitando la cárcel (comisaría → «Visitar la cárcel» → guardia).
+- **Parejas entre jugadores en línea** (con aceptación de la otra persona): pareja (hace falta romance: coquetear, besar…), **pedir matrimonio con un anillo de compromiso** (centro comercial o tienda en línea; se gasta al aceptar), **boda** (§ 2.000) y **bebés** (hasta 4, cada pocos días). También se puede terminar la relación. Las parejas y los hijos se guardan en el mundo y se ven en la lista de jugadores.
+- **Hijos:** también con una pareja vecina con la que estés casado («Tener un bebé»). Viven en tu casa: cuando estás allí aparecen y pasean (bebés, niños y adolescentes según los días que tengan) y puedes **jugar con ellos** (`E`). Se listan en el panel de Relaciones.
+- Código: `shared/src/family.js`, plano `jail` en `shared/src/interiors.js`, eventos `rel:*` y `bail:*` en `server/src/multiplayer.js`, `client/src/systems/Family.js`.
+
 ### ✅ Terminado (Fase 2): multijugador
 
 - **Mundos en línea** («Crear mundo» → *Mundo en línea*): código de invitación (`ABCD-2345`), **enlace de invitación** (`?unirse=CÓDIGO`), contraseña opcional, máximo de jugadores (2–16) y permisos de construcción. «Unirse a un mundo» con código y contraseña; «Mis mundos» lista también los mundos en línea.
@@ -506,4 +514,4 @@ Las claves disponibles son `building:<tipo>`, `tree:<tipo>`, `prop:<tipo>` y `ve
 - **Efectos de sonido.** Hay música, pero todavía no hay efectos de sonido (pasos, coches, puertas).
 - **Economía validada a medias.** En los mundos en línea el servidor valida el movimiento, los terrenos y las transferencias, pero el dinero de cada jugador, sus compras y sus necesidades se calculan en su navegador. La ropa comprada en tienda se guarda en el dispositivo.
 - **Vecinos en línea.** En un mundo en línea cada jugador simula los vecinos, el tráfico y la policía en su navegador (con la misma semilla y la misma hora, así que se parecen, pero no son idénticos).
-- **Interiores.** Los edificios tienen interior, pero las casas y los edificios de departamentos de los vecinos no se pueden visitar. Trabajar, dormir o la cárcel se muestran con un panel.
+- **Interiores.** Los edificios tienen interior, pero las casas y los edificios de departamentos de los vecinos no se pueden visitar. Trabajar o dormir se muestran con un panel.

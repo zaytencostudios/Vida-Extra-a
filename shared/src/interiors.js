@@ -103,6 +103,18 @@ const L = {
     ['sofa', 8, 4, 0, '#8c3a46'], ['coffee_table', 8, 5, 0], ['armchair', 10, 5, 3, '#8c3a46'], ['sofa', 8, 6, 2, '#8c3a46'],
     ['floor_lamp', 11, 4, 0], ['plant', 0, 8, 0],
   ], { reg: [4, 2, 0], staff: [4, 1], at: [4, 3] }, []],
+  // Cárcel (dentro de la estación de policía): tres celdas con barrotes, patio y mostrador del guardia
+  jail: [14, 10, 'concrete', '#9aa3ad', [
+    ['bed_single', 0, 0, 0, '#e67e22'], ['toilet', 3, 0, 3], ['bed_single', 4, 0, 0, '#e67e22'], ['toilet', 7, 0, 3], ['bed_single', 8, 0, 0, '#e67e22'], ['toilet', 11, 0, 3],
+    ['desk', 12, 0, 0], ['chair', 12, 1, 2],
+    ['dining_table', 2, 6, 0], ['chair', 2, 5, 0], ['chair', 3, 5, 0], ['chair', 2, 7, 2], ['chair', 3, 7, 2],
+    ['dining_table', 8, 6, 0], ['chair', 8, 5, 0], ['chair', 9, 5, 0], ['chair', 8, 7, 2], ['chair', 9, 7, 2],
+    ['garden_bench', 0, 9, 0], ['garden_bench', 1, 9, 0], ['counter', 12, 5, 3], ['counter', 12, 7, 3],
+  ], { reg: [12, 6, 3], staff: [13, 6], at: [11, 6] }, [[13, 1], [6, 4]], {
+    walls: [['v', 4, 0, 3, 'wall'], ['v', 8, 0, 3, 'wall'], ['v', 12, 0, 3, 'wall'], ['h', 0, 3, 12, 'window'], ['h', 1, 3, 1, 'door'], ['h', 5, 3, 1, 'door'], ['h', 9, 3, 1, 'door']],
+    cell: [5, 1],
+    inmates: [[1, 2], [9, 1], [10, 2], [3, 4], [10, 8]],
+  }],
   library: [12, 9, 'parquet', '#d8c3a5', [
     ['bookshelf', 1, 1, 0], ['bookshelf', 2, 1, 0], ['bookshelf', 3, 1, 0], ['bookshelf', 4, 1, 0], ['bookshelf', 7, 1, 0], ['bookshelf', 8, 1, 0], ['bookshelf', 9, 1, 0], ['bookshelf', 10, 1, 0],
     ['dining_table', 2, 5, 0], ['chair', 2, 4, 0], ['chair', 3, 4, 0], ['chair', 2, 6, 2], ['chair', 3, 6, 2],
@@ -125,7 +137,7 @@ export function hasInterior(type) {
 export function buildInterior(type, ox = 0, oy = 0) {
   const def = L[type];
   if (!def) return null;
-  const [w, d, floor, wall, items, svc, extraStaff] = def;
+  const [w, d, floor, wall, items, svc, extraStaff, extra = {}] = def;
   const doorX = Math.floor(w / 2);
   const prop = { owner: 'ciudad', sharedWith: [], walls: {}, floors: {}, objects: [], nextId: 1 };
   for (const k of rectEdges(ox, oy, w, d)) prop.walls[k] = { k: 'wall', c: wall };
@@ -133,6 +145,8 @@ export function buildInterior(type, ox = 0, oy = 0) {
   for (let i = 1; i < w - 1; i++) if (Math.abs(i - doorX) > 1 && i % 3 === 0) prop.walls[edgeKey('h', ox + i, oy + d)] = { k: 'window', c: wall };
   prop.walls[edgeKey('h', ox + doorX, oy + d)] = { k: 'door', c: wall };
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) prop.floors[`${ox + i},${oy + j}`] = floor;
+  // tabiques interiores (celdas, barrotes…)
+  for (const [o, x, y, len, k] of extra.walls || []) for (let i = 0; i < len; i++) prop.walls[edgeKey(o, ox + x + (o === 'h' ? i : 0), oy + y + (o === 'v' ? i : 0))] = { k, c: wall };
   for (const [t, x, y, r, c] of items) prop.objects.push({ id: prop.nextId++, t, x: ox + x, y: oy + y, r, c: c || null });
   let service = null;
   if (svc) {
@@ -142,7 +156,13 @@ export function buildInterior(type, ox = 0, oy = 0) {
   const staff = [];
   if (svc) staff.push({ x: ox + svc.staff[0], y: oy + svc.staff[1], main: true });
   for (const [x, y] of extraStaff) staff.push({ x: ox + x, y: oy + y, main: false });
-  return { type, w, d, doorX: ox + doorX, ox, oy, prop, service, staff, spawn: { x: ox + doorX, y: oy + d - 1 }, exitY: oy + d };
+  return {
+    type, w, d, doorX: ox + doorX, ox, oy, prop, service, staff,
+    spawn: { x: ox + doorX, y: oy + d - 1 },
+    exitY: oy + d,
+    cell: extra.cell ? { x: ox + extra.cell[0], y: oy + extra.cell[1] } : null,
+    inmates: (extra.inmates || []).map(([x, y]) => ({ x: ox + x, y: oy + y })),
+  };
 }
 
 /** Baldosas ocupadas por los muebles de un interior. */

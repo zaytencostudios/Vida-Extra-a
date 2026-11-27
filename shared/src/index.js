@@ -15,3 +15,4 @@ export * from './relations.js';
 export * from './net.js';
 export * from './interiors.js';
 export * from './exams.js';
+export * from './family.js';

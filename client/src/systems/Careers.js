@@ -321,8 +321,9 @@ export class Careers {
     p.standUp();
     p.visible = false;
     p.hidden = true;
-    input.enabled = false;
+    input.enabled = true;
     this.jailed = true;
+    this.bailAsked = new Set();
     s.police.clearWanted(p);
     s.camCtl.recenter();
     s.clock.speedOverride = JAIL_RATE;
@@ -333,13 +334,55 @@ export class Careers {
       bail: bailFor(j.stars),
       canPay: () => s.money >= bailFor(j.stars),
       onBail: () => this.payBail(),
+      onAsk: () => this.askForBail(),
     });
+    // dentro de la cárcel: celda, presos y guardias; puedes caminar por el patio
+    if (st) s.enterInterior?.(s.jailBuilding(st), { jailed: true, instant: true });
+    s.mp?.jailStatus(true, bailFor(j.stars));
     s.saveGame();
+  }
+
+  bailAmount() {
+    return bailFor(this.crime.jail?.stars || 1);
+  }
+
+  /** Pide a amigos, tu pareja u otros jugadores en línea que paguen tu fianza. */
+  askForBail() {
+    const s = this.scene;
+    if (!this.jailed) return;
+    const asked = [];
+    if (s.mp && !this.bailAsked.has('online')) {
+      this.bailAsked.add('online');
+      s.mp.requestBail();
+      asked.push('los jugadores conectados');
+    }
+    // vecinos con buena amistad o tu pareja (una vez por condena cada uno)
+    const R = s.relations;
+    const partner = R.partnerId();
+    const cands = Object.keys(s.npcRel || {})
+      .map((id) => ({ id: +id || id, f: s.npcRel[id] }))
+      .filter((c) => (c.f >= 30 || String(c.id) === String(partner)) && !this.bailAsked.has(String(c.id)) && R.npc(c.id))
+      .sort((a, b) => b.f - a.f)
+      .slice(0, 3);
+    if (!cands.length && !asked.length) return toast('No tienes a nadie a quien pedírselo (haz amigos con buena relación)', 'info', 3200);
+    for (const c of cands) {
+      this.bailAsked.add(String(c.id));
+      asked.push(R.npc(c.id).profile.first);
+    }
+    toast(`Llamaste a ${asked.join(', ')} para pedir la fianza…`, 'info', 3000);
+    // cada vecino decide según la relación (la pareja casi siempre ayuda)
+    const helper = cands.find((c) => Math.random() < (String(c.id) === String(partner) ? 0.85 : Math.min(0.7, c.f / 90)));
+    s.time.delayedCall(2500 + Math.random() * 2000, () => {
+      if (!this.jailed) return;
+      if (helper) this.release(`${R.npc(helper.id).profile.first} pagó tu fianza. ¡Eres libre!`);
+      else if (cands.length) toast('Nadie de tus contactos pudo pagar la fianza esta vez', 'warn', 3000);
+    });
   }
 
   payBail() {
     const s = this.scene;
-    const bail = bailFor(this.crime.jail?.stars || 1);
+    const bail = this.bailAmount();
+    if (!this.jailed) return;
     if (s.money < bail) return toast('No tienes dinero suficiente para la fianza', 'warn');
     s.setMoney(s.money - bail);
     this.release(`Pagaste la fianza (§ ${bail.toLocaleString('es')}). Eres libre.`);
@@ -353,6 +396,9 @@ export class Careers {
 
   release(msg) {
     const s = this.scene;
+    if (!this.jailed) return;
+    if (s.inside) s.exitInterior();
+    s.mp?.jailStatus(false);
     this.crime.jail = null;
     this.jailed = false;
     this.jailUi?.close();

@@ -106,6 +106,26 @@ export function policeAppearance(seed) {
   };
 }
 
+/** Preso: uniforme naranja. */
+export function prisonerAppearance(seed) {
+  const ap = randomAppearance(seed);
+  return {
+    ...ap,
+    top: { style: 'shirt', color: '#f28c28', pattern: 'solid', second: '#f7f1e3', inner: '#f7f1e3' },
+    bottom: { style: 'pants', color: '#e67e22' },
+    shoes: { style: 'sneakers', color: '#f7f1e3' },
+    accessories: { ...ap.accessories, glasses: false, hat: false, beanie: false, bow: false, headphones: false, backpack: false, scarf: false, mask: false },
+  };
+}
+
+/** Hijo o hija: aspecto propio (se dibuja más pequeño según la edad). */
+export function childAppearance(child) {
+  let seed = child.seed || 1;
+  let ap = randomAppearance(seed);
+  for (let i = 0; i < 20 && ap.gender !== child.gender; i++) ap = randomAppearance(++seed * 7 + 3);
+  return { ...ap, firstName: child.first || ap.firstName, accessories: { ...ap.accessories, glasses: false, hat: false, beanie: false, headphones: false, backpack: false, scarf: false } };
+}
+
 /** Ladrón: sudadera oscura, gorro y antifaz. */
 export function thiefAppearance(seed) {
   const ap = randomAppearance(seed);

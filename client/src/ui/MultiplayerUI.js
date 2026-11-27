@@ -113,13 +113,20 @@ export function openRoster(mp) {
       h('h3', { class: 'section-title' }, `Jugadores conectados (${mp.roster.length}/${mp.world.maxPlayers})`)
     );
     const roles = { owner: 'Dueño', admin: 'Administrador', member: 'Invitado' };
+    const statusName = { novios: 'Novios', prometidos: 'Prometidos', casados: 'Casados' };
     for (const p of mp.roster) {
       const isMe = p.id === mp.you;
+      const cp = Object.values(mp.couples || {}).find((c) => c.s !== 'none' && (c.a === p.id || c.b === p.id));
+      const partnerName = cp ? mp.nameOf(cp.a === p.id ? cp.b : cp.a) : '';
       m.body.append(
         h(
           'div',
           { class: 'rel' },
-          h('div', { class: 'rel-main' }, h('div', {}, h('b', {}, p.name), isMe ? ' (tú)' : '', ' ', h('span', { class: 'badge' + (p.role === 'owner' ? ' love' : '') }, roles[p.role] || p.role)), p.user ? h('div', { class: 'muted small' }, '@' + p.user) : null),
+          h('div', { class: 'rel-main' }, h('div', {}, h('b', {}, p.name), isMe ? ' (tú)' : '', ' ', h('span', { class: 'badge' + (p.role === 'owner' ? ' love' : '') }, roles[p.role] || p.role)), p.user ? h('div', { class: 'muted small' }, '@' + p.user) : null,
+            cp ? h('div', { class: 'small' }, `❤ ${statusName[cp.s]} con ${partnerName}${cp.children?.length ? ` · 👶 ${cp.children.map((k) => k.first).join(', ')}` : ''}`) : null,
+            p.jail ? h('div', { class: 'small danger-text' }, `🔒 En la cárcel · fianza § ${p.jail.bail.toLocaleString('es')}`) : null
+          ),
+          p.jail && !isMe ? h('button', { class: 'btn small primary', onclick: () => mp.payBail(p.id, p.name, p.jail.bail).then(() => setTimeout(render, 400)) }, 'Pagar fianza') : null,
           mp.world.role === 'owner' && !isMe && p.role !== 'owner'
             ? h(
                 'button',

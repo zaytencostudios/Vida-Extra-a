@@ -47,3 +47,54 @@ describe('interiores de los edificios', () => {
     });
   }
 });
+
+import { makeChild, childStage, coupleStepBlocked, applyCoupleStep, coupleOf, coupleKey, MAX_CHILDREN } from '../shared/src/index.js';
+describe('cárcel', () => {
+  it('celda del preso y presos en baldosas libres', () => {
+    const info = buildInterior('jail', 3, 3);
+    const blocked = interiorBlocked(info);
+    expect(blocked.has(info.cell.x + ',' + info.cell.y)).toBe(false);
+    for (const m of info.inmates) expect(blocked.has(m.x + ',' + m.y), `preso en ${m.x},${m.y}`).toBe(false);
+    expect(Object.values(info.prop.walls).filter((w) => w.k === 'window').length).toBeGreaterThan(5); // barrotes
+  });
+});
+
+describe('familias', () => {
+  it('pareja → compromiso → boda → bebés, en orden y sin repetir pareja', () => {
+    let c = {};
+    expect(coupleStepBlocked(c, 'a', 'b', 'propose', 1)).toMatch(/pareja/);
+    expect(coupleStepBlocked(c, 'a', 'b', 'ask_out', 1)).toBeNull();
+    c = applyCoupleStep(c, 'a', 'b', 'ask_out', 1);
+    expect(coupleOf(c, 'b').s).toBe('novios');
+    expect(coupleStepBlocked(c, 'a', 'z', 'ask_out', 1)).toMatch(/Ya tienes pareja/);
+    expect(coupleStepBlocked(c, 'z', 'b', 'ask_out', 1)).toMatch(/ya tiene pareja/);
+    expect(coupleStepBlocked(c, 'a', 'b', 'baby', 1)).toMatch(/casaros/);
+    c = applyCoupleStep(c, 'b', 'a', 'propose', 2);
+    c = applyCoupleStep(c, 'a', 'b', 'marry', 3);
+    expect(c[coupleKey('a', 'b')].s).toBe('casados');
+    c = applyCoupleStep(c, 'a', 'b', 'baby', 3, 42);
+    expect(c[coupleKey('a', 'b')].children).toHaveLength(1);
+    expect(coupleStepBlocked(c, 'a', 'b', 'baby', 4)).toMatch(/días/);
+    for (let d = 6; c[coupleKey('a', 'b')].children.length < MAX_CHILDREN; d += 3) c = applyCoupleStep(c, 'a', 'b', 'baby', d, d);
+    expect(coupleStepBlocked(c, 'a', 'b', 'baby', 99)).toMatch(/hijos/);
+    c = applyCoupleStep(c, 'a', 'b', 'break_up', 100);
+    expect(coupleOf(c, 'a')).toBeNull();
+  });
+  it('los hijos crecen', () => {
+    const ch = makeChild(7, 10, 'Ruiz');
+    expect(ch.name).toMatch(/Ruiz$/);
+    expect(childStage(ch, 10).id).toBe('bebe');
+    expect(childStage(ch, 15).id).toBe('nino');
+    expect(childStage(ch, 30).id).toBe('joven');
+    expect(childStage(ch, 30).scale).toBeGreaterThan(childStage(ch, 10).scale);
+  });
+});
+
+describe('hijos con un vecino', () => {
+  it('se guardan en las relaciones', async () => {
+    const { normalizeRels } = await import('../shared/src/index.js');
+    const r = normalizeRels({ 12: { r: 90, s: 'casados', kids: [{ id: 'ch1', seed: 1, first: 'Leo', gender: 'hombre', born: 3 }, { bad: true }] } });
+    expect(r[12].kids).toHaveLength(1);
+    expect(r[12].kids[0].first).toBe('Leo');
+  });
+});

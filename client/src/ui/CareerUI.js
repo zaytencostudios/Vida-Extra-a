@@ -193,25 +193,19 @@ export class WorkOverlay {
 
 /** Pantalla de la cárcel: cuenta atrás de la condena y opción de pagar la fianza. */
 export class JailOverlay {
-  constructor({ station, stars, fine, bail, canPay, onBail }) {
+  constructor({ station, stars, fine, bail, canPay, onBail, onAsk }) {
     this.canPay = canPay;
-    this.left = h('div', { class: 'jail-left' }, '');
-    this.payBtn = h('button', { class: 'btn primary', onclick: onBail }, `Pagar fianza (${money(bail)})`);
+    this.left = h('b', { class: 'jail-left' }, '');
+    this.payBtn = h('button', { class: 'btn primary small', onclick: onBail }, `Pagar fianza (${money(bail)})`);
     this.el = h(
       'div',
-      { class: 'jail-overlay' },
-      h(
-        'div',
-        { class: 'panel jail-panel' },
-        h('div', { class: 'jail-bars' }),
-        h('h2', {}, 'Estás en la cárcel'),
-        h('p', { class: 'muted' }, `Te arrestaron con ${'★'.repeat(stars)} y te llevaron a la ${station}.`),
-        fine ? h('p', {}, `Multa pagada: ${money(fine)}`) : null,
-        h('div', { class: 'muted small' }, 'Tiempo restante de condena'),
-        this.left,
-        h('div', { class: 'row-center' }, this.payBtn),
-        h('p', { class: 'muted small' }, 'El tiempo pasa más rápido mientras estás detenido.')
-      )
+      { class: 'jail-card panel' },
+      h('div', { class: 'jail-bars' }),
+      h('div', { class: 'jail-title' }, `🔒 En la cárcel · ${'★'.repeat(stars)}`),
+      h('div', { class: 'muted small' }, `${station}${fine ? ` · multa ${money(fine)}` : ''}`),
+      h('div', { class: 'jail-time' }, h('span', { class: 'muted small' }, 'Condena: '), this.left),
+      h('div', { class: 'jail-btns' }, this.payBtn, h('button', { class: 'btn small', onclick: onAsk }, 'Pedir ayuda')),
+      h('div', { class: 'muted small' }, 'Puedes caminar por la cárcel y hablar con los presos.')
     );
     uiRoot().append(this.el);
   }
