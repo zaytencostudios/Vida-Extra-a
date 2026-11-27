@@ -2,7 +2,8 @@ import { h, icon, modal, uiRoot } from './dom.js';
 import { listWorlds, lastWorld, createWorld, deleteWorld, onSavesChanged } from '../systems/SaveSystem.js';
 import { accountChip, openAccount, openNewPassword } from './Account.js';
 import { cloud } from '../systems/Cloud.js';
-import { validateWorldName } from '@vida/shared';
+import { validateWorldName, normalizeCode, BUILD_MODES, NET } from '@vida/shared';
+import { net } from '../systems/Net.js';
 import { openSettings, openCredits } from './SettingsPanel.js';
 import { openCharacterEditor } from './CharacterEditor.js';
 import { toast } from './Toast.js';
@@ -53,6 +54,13 @@ export class MainMenu {
         }
       });
     }
+    // enlace de invitación: ?unirse=ABCD-2345
+    const inv = new URLSearchParams(location.search).get('unirse');
+    if (inv && !this.inviteShown) {
+      this.inviteShown = true;
+      history.replaceState(null, '', location.pathname);
+      setTimeout(() => this.openJoin(normalizeCode(inv) || inv), 400);
+    }
     if (cloud.recovery && !this.recoveryShown) {
       this.recoveryShown = true;
       setTimeout(() => openNewPassword(), 300);
@@ -88,7 +96,7 @@ export class MainMenu {
           }),
           item('plus', 'Crear mundo', 'Nuevo mundo en la ciudad', () => this.openCreate()),
           item('globe', 'Mis mundos', `${listWorlds().length} guardado(s)`, () => this.openWorlds()),
-          item('join', 'Unirse a un mundo', 'Con código o enlace de invitación', () => this.openJoin(), { badge: 'Próximamente' }),
+          item('join', 'Unirse a un mundo', 'Con código o enlace de invitación', () => this.openJoin()),
           item('user', 'Personalizar personaje', 'Apariencia, ropa y accesorios', () => openCharacterEditor((ap) => this.handlers.onCharacterChanged?.(ap))),
           item('gear', 'Configuración', 'Controles, gráficos y juego', () => openSettings()),
           item('star', 'Créditos', null, () => openCredits())
@@ -127,19 +135,35 @@ export class MainMenu {
   openCreate() {
     const m = modal('Crear mundo', { wide: true });
     const name = h('input', { class: 'input', maxlength: 32, placeholder: 'Ej. Barrio de los amigos', value: '' });
-    let moneySel;
-    const locked = (label, el) => h('label', { class: 'field locked', title: 'Disponible con el multijugador' }, h('span', {}, label, ' ', icon('lock', 14)), el);
-    const dis = (attrs) => h('input', { class: 'input', disabled: true, ...attrs });
+    const onlineSw = h('input', { type: 'checkbox' });
+    const pw = h('input', { class: 'input', type: 'password', maxlength: 64, placeholder: 'Sin contraseña', autocomplete: 'new-password' });
+    const max = h('input', { class: 'input', type: 'number', min: 2, max: NET.MAX_PLAYERS, value: 8 });
+    const build = h('select', { class: 'input' }, ...Object.entries(BUILD_MODES).map(([k, v]) => h('option', { value: k }, v)));
+    const money = h('select', { class: 'input', id: 'world-money' }, ...[5000, 20000, 50000, 100000].map((v) => h('option', { value: v, selected: v === 20000 }, '§ ' + v.toLocaleString('es'))));
+    const note = h('p', { class: 'muted small' });
+    const onlineFields = h(
+      'div',
+      { class: 'form-grid online-fields' },
+      h('label', { class: 'field' }, 'Contraseña (opcional)', pw),
+      h('label', { class: 'field' }, 'Jugadores máximos', max),
+      h('label', { class: 'field wide' }, 'Permisos de construcción', build)
+    );
+    const localFields = h('div', { class: 'form-grid' }, h('label', { class: 'field' }, 'Dinero inicial', money));
+    const refresh = () => {
+      const on = onlineSw.checked;
+      onlineFields.classList.toggle('hidden', !on);
+      localFields.classList.toggle('hidden', on);
+      note.textContent = on
+        ? `Se creará en el servidor con un código de invitación para tus amigos. ${cloud.signedIn ? '' : 'Si el servidor usa cuentas, tendrás que iniciar sesión.'} Cada jugador empieza con § 20.000.`
+        : 'El mundo se guarda en este dispositivo (y en tu cuenta si has iniciado sesión). Sólo para ti.';
+    };
+    onlineSw.addEventListener('change', refresh);
     m.body.append(
-      h('p', { class: 'muted' }, 'El mundo se guarda en este dispositivo. Las opciones multijugador (invitaciones, contraseña, permisos) se activarán con el multijugador.'),
-      h('div', { class: 'form-grid' },
-        h('label', { class: 'field' }, 'Nombre del mundo', name),
-        locked('Código de invitación', dis({ value: 'Se generará automáticamente' })),
-        locked('Contraseña (opcional)', dis({ type: 'password', placeholder: '••••••' })),
-        locked('Jugadores máximos', dis({ type: 'number', value: 8 })),
-        h('label', { class: 'field' }, 'Dinero inicial', (moneySel = h('select', { class: 'input', id: 'world-money' }, ...[5000, 20000, 50000, 100000].map((v) => h('option', { value: v, selected: v === 20000 }, '§ ' + v.toLocaleString('es')))))),
-        locked('Permisos de construcción', h('select', { class: 'input', disabled: true }, h('option', {}, 'Sólo propietario y administradores'))),
-      ),
+      h('div', { class: 'form-grid' }, h('label', { class: 'field wide' }, 'Nombre del mundo', name)),
+      h('label', { class: 'setting-row' }, h('div', {}, h('div', { class: 'setting-label' }, 'Mundo en línea (multijugador)'), h('div', { class: 'setting-hint' }, 'Invita a tus amigos con un código o un enlace.')), h('span', { class: 'switch' }, onlineSw, h('span', { class: 'slider' }))),
+      onlineFields,
+      localFields,
+      note,
       h(
         'div',
         { class: 'row-end' },
@@ -148,10 +172,15 @@ export class MainMenu {
           'button',
           {
             class: 'btn primary',
-            onclick: () => {
+            onclick: async () => {
               const bad = name.value.trim() && validateWorldName(name.value);
               if (bad) return toast(bad, 'warn');
-              const w = createWorld(name.value.trim() || 'Mi mundo', { money: Number(moneySel.value) });
+              if (onlineSw.checked) {
+                m.close();
+                await this.handlers.onOnline?.({ create: { name: name.value.trim() || 'Mundo en línea', password: pw.value, maxPlayers: Number(max.value), build: build.value } });
+                return;
+              }
+              const w = createWorld(name.value.trim() || 'Mi mundo', { money: Number(money.value) });
               m.close();
               this.handlers.onPlay(w.id);
             },
@@ -161,6 +190,7 @@ export class MainMenu {
         )
       )
     );
+    refresh();
     setTimeout(() => name.focus(), 50);
   }
 
@@ -170,7 +200,10 @@ export class MainMenu {
       m.body.innerHTML = '';
       const worlds = listWorlds();
       if (!worlds.length) {
-        m.body.append(h('div', { class: 'empty' }, h('p', {}, 'Todavía no has creado ningún mundo.'), h('button', { class: 'btn primary', onclick: () => (m.close(), this.openCreate()) }, icon('plus'), 'Crear mundo')));
+        m.body.append(h('div', { class: 'empty' }, h('p', {}, 'Todavía no has creado ningún mundo en este dispositivo.'), h('button', { class: 'btn primary', onclick: () => (m.close(), this.openCreate()) }, icon('plus'), 'Crear mundo')));
+        const online = h('div', { class: 'world-list' });
+        m.body.append(h('h3', { class: 'section-title' }, 'Mundos en línea'), online);
+        this.loadOnlineWorlds(online);
         return;
       }
       const list = h('div', { class: 'world-list' });
@@ -214,16 +247,58 @@ export class MainMenu {
         );
       }
       m.body.append(list);
+      const online = h('div', { class: 'world-list' });
+      m.body.append(h('h3', { class: 'section-title' }, 'Mundos en línea'), online);
+      this.loadOnlineWorlds(online);
     };
     render();
   }
 
-  openJoin() {
+  /** Unirse con código (o enlace ?unirse=CÓDIGO) y contraseña. */
+  openJoin(prefill = '') {
     const m = modal('Unirse a un mundo');
+    const code = h('input', { class: 'input code-input', maxlength: 9, placeholder: 'ABCD-2345', value: prefill, autocapitalize: 'characters', autocomplete: 'off' });
+    const pw = h('input', { class: 'input', type: 'password', maxlength: 64, placeholder: 'Sólo si el mundo tiene contraseña', autocomplete: 'off' });
+    const go = async () => {
+      const c = normalizeCode(code.value);
+      if (!c) return toast('El código tiene 8 letras o números, como ABCD-2345', 'warn');
+      m.close();
+      await this.handlers.onOnline?.({ code: c, password: pw.value });
+    };
+    code.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+    pw.addEventListener('keydown', (e) => e.key === 'Enter' && go());
     m.body.append(
-      h('p', {}, 'Podrás unirte a los mundos privados de tus amigos con un código o enlace de invitación cuando el multijugador esté disponible.'),
-      h('label', { class: 'field locked' }, 'Código de invitación', h('input', { class: 'input', disabled: true, placeholder: 'ABCD-1234' })),
-      h('div', { class: 'row-end' }, h('button', { class: 'btn', onclick: m.close }, 'Entendido'))
+      h('p', { class: 'muted' }, 'Pide a tu amigo el código de su mundo (lo ve en el botón de jugadores, arriba a la izquierda) o abre su enlace de invitación.'),
+      h('label', { class: 'field' }, 'Código de invitación', code),
+      h('label', { class: 'field' }, 'Contraseña', pw),
+      cloud.signedIn ? null : h('p', { class: 'muted small' }, 'Consejo: inicia sesión para que tu progreso en mundos en línea se guarde en tu cuenta.'),
+      h('div', { class: 'row-end' }, h('button', { class: 'btn ghost', onclick: m.close }, 'Cancelar'), h('button', { class: 'btn primary', onclick: go }, icon('join'), 'Entrar'))
     );
+    setTimeout(() => (prefill ? pw : code).focus(), 50);
+  }
+
+  /** Mundos en línea donde eres miembro (se piden al servidor). */
+  async loadOnlineWorlds(box) {
+    box.replaceChildren(h('p', { class: 'muted small' }, 'Buscando tus mundos en línea…'));
+    try {
+      await net.connect({ timeout: 20000, onWait: () => box.replaceChildren(h('p', { class: 'muted small' }, 'Despertando el servidor…')) });
+      const r = await net.call('world:list');
+      if (!r.ok) throw new Error(r.error);
+      if (!r.worlds.length) return box.replaceChildren(h('p', { class: 'muted small' }, 'Todavía no estás en ningún mundo en línea.'));
+      const roles = { owner: 'Tuyo', admin: 'Admin', member: 'Invitado' };
+      box.replaceChildren(
+        ...r.worlds.map((w) =>
+          h(
+            'div',
+            { class: 'world-card' },
+            h('div', { class: 'wc-main' }, h('div', { class: 'wc-name' }, w.name), h('div', { class: 'wc-meta' }, `Código ${w.code} · ${w.online} conectado(s)`)),
+            h('span', { class: 'badge' }, roles[w.role] || w.role),
+            h('button', { class: 'btn primary', onclick: () => (document.querySelectorAll('.modal-backdrop').forEach((x) => x.remove()), this.handlers.onOnline?.({ id: w.id })) }, icon('play'), 'Jugar')
+          )
+        )
+      );
+    } catch (e) {
+      box.replaceChildren(h('p', { class: 'muted small' }, `Sin conexión con el servidor multijugador (${e.message}).`));
+    }
   }
 }

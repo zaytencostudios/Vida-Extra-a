@@ -40,6 +40,8 @@ export function normalizeRels(rels) {
   for (const [id, v] of Object.entries(rels || {})) {
     if (!v || typeof v !== 'object') continue;
     out[id] = { r: Math.max(0, Math.min(100, Number(v.r) || 0)), s: STATUSES[v.s] ? v.s : 'none', since: v.since || 0, call: v.call || 0, gift: v.gift || 0 };
+    // relaciones con otros jugadores (multijugador): amistad propia y nombre
+    if (id.startsWith('pl:')) Object.assign(out[id], { f: Math.max(0, Math.min(60, Number(v.f) || 0)), name: String(v.name || '').slice(0, 40) });
   }
   return out;
 }

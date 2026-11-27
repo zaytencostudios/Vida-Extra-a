@@ -27,7 +27,7 @@ export class Economy {
   update() {
     const day = this.scene.clock.day;
     if (day === this.econ.lastDay) return;
-    const r = processDays(this.econ, day, { props: this.scene.properties.serialize(), owner: null, bizList: this.bizList, rnd: Math.random });
+    const r = processDays(this.econ, day, { props: this.scene.properties.serializeMine(), owner: null, bizList: this.bizList, rnd: Math.random });
     this.econ = r.econ;
     r.report.forEach((t, i) => setTimeout(() => toast(t, 'info', 5000), 400 + i * 900));
   }

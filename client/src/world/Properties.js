@@ -39,6 +39,11 @@ export class Properties {
     this.activeLot = null; // terreno donde está el jugador o que se edita
     this.listeners = new Set();
     this.tilesChanged = null;
+    /** En un mundo en línea: id (y nombre de usuario) del jugador local. null = todo es tuyo. */
+    this.me = null;
+    this.meUser = null;
+    /** true mientras se aplica un cambio llegado de otro jugador (no se reenvía). */
+    this.remote = false;
     for (const id of Object.keys(this.props)) {
       this.hideSign(id);
       this.rebuild(id);
@@ -53,12 +58,48 @@ export class Properties {
     return this.map.lotAt(Math.floor(x), Math.floor(y));
   }
 
+  /** ¿La propiedad es del jugador local (o compartida con él)? */
+  isMine(p) {
+    if (!p) return false;
+    if (!this.me) return true;
+    return p.owner === this.me || (p.sharedWith || []).some((s) => s === this.me || (this.meUser && s === this.meUser));
+  }
+
+  /** Propiedad del jugador local (o null si no es suya o no está comprada). */
   owned(id) {
-    return this.props[id] || null;
+    const p = this.props[id];
+    return this.isMine(p) ? p : null;
+  }
+
+  /** ¿Alguien compró ya este terreno? */
+  taken(id) {
+    return !!this.props[id];
   }
 
   ownedLots() {
-    return Object.keys(this.props).map((id) => this.lot(id));
+    return Object.keys(this.props)
+      .filter((id) => this.isMine(this.props[id]))
+      .map((id) => this.lot(id));
+  }
+
+  /** Sólo las propiedades del jugador local (facturas). */
+  serializeMine() {
+    const out = {};
+    for (const [id, p] of Object.entries(this.props)) if (this.isMine(p)) out[id] = JSON.parse(JSON.stringify(p));
+    return out;
+  }
+
+  /** Aplica una propiedad recibida del servidor (otro jugador compró o construyó). */
+  applyRemote(id, prop) {
+    if (!this.lot(id)) return;
+    this.remote = true;
+    try {
+      this.props[id] = { ...emptyProperty(prop.owner), ...prop };
+      this.hideSign(id);
+      this.changed(id);
+    } finally {
+      this.remote = false;
+    }
   }
 
   serialize() {
@@ -292,8 +333,14 @@ export class Properties {
     for (const list of Object.values(this.sprites)) for (const s of list) if (s.isGlow) s.setAlpha(glow * s.isGlow);
   }
 
-  /** Terreno (comprado) que contiene la posición, o null. */
+  /** Terreno propio que contiene la posición, o null. */
   ownedLotAt(x, y) {
+    const lot = this.lotAt(x, y);
+    return lot && this.owned(lot.id) ? lot : null;
+  }
+
+  /** Terreno comprado por cualquiera (para recortar sus paredes al entrar). */
+  takenLotAt(x, y) {
     const lot = this.lotAt(x, y);
     return lot && this.props[lot.id] ? lot : null;
   }

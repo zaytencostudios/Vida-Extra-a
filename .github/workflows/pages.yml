@@ -35,6 +35,8 @@ jobs:
           # (La clave «anon» de Supabase es pública por diseño; NUNCA pongas aquí la service_role.)
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          # Dirección del servidor multijugador (Render), p. ej. https://vida-extrana.onrender.com
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client/dist

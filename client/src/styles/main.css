@@ -2521,3 +2521,162 @@ body.touch .fps {
   color: var(--muted);
   opacity: 0.75;
 }
+
+/* ───────────── Multijugador ───────────── */
+.hidden {
+  display: none !important;
+}
+.field.wide {
+  grid-column: 1 / -1;
+}
+.code-input {
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+.chat {
+  position: absolute;
+  left: 14px;
+  bottom: 250px;
+  width: min(360px, calc(100vw - 28px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 12;
+}
+.chat.open {
+  pointer-events: auto;
+}
+.chat-log {
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scrollbar-width: none;
+}
+.chat-msg {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: rgba(12, 16, 32, 0.72);
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  transition: opacity 1.2s;
+}
+.chat-msg b {
+  color: var(--accent);
+}
+.chat-msg.self b {
+  color: #9ef0a8;
+}
+.chat-msg.system {
+  color: var(--muted);
+  font-style: italic;
+}
+.chat-msg.old {
+  opacity: 0;
+}
+.chat.open .chat-msg.old {
+  opacity: 1;
+}
+.chat-bar {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(12, 16, 32, 0.92);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.roster-chip {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top, 0px)));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 12;
+}
+.net-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7bd88f;
+}
+.net-dot[data-s='connecting'] {
+  background: #f2c94c;
+  animation: need-blink 0.7s infinite alternate;
+}
+.net-dot[data-s='offline'] {
+  background: #ff6b6b;
+}
+.invite-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--panel-border);
+}
+.invite-code {
+  font-family: var(--font-pixel);
+  font-size: 34px;
+  letter-spacing: 4px;
+  color: var(--accent);
+}
+.ask-prompt {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(340px, calc(100vw - 28px));
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 25;
+  animation: popIn 0.2s ease both;
+}
+.ask-text {
+  font-weight: 700;
+}
+body.touch .chat {
+  bottom: auto;
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 120px);
+  width: min(300px, 50vw);
+}
+body.touch .chat.open {
+  top: auto;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: calc(100vw - 20px);
+  z-index: 30;
+}
+@media (max-height: 500px) {
+  body.touch .chat {
+    top: calc(max(10px, env(safe-area-inset-top, 0px)) + 62px);
+    left: 170px;
+  }
+  body.touch .roster-chip {
+    top: 8px;
+  }
+}

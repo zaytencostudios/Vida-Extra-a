@@ -12,3 +12,4 @@ export * from './needs.js';
 export * from './items.js';
 export * from './economy.js';
 export * from './relations.js';
+export * from './net.js';

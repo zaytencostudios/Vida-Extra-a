@@ -16,9 +16,9 @@ trap 'run "$PGBIN/pg_ctl -D $DATA stop -m fast >/dev/null"; rm -rf "$DATA"' EXIT
 sleep 1
 P="psql -h $DATA -p $PORT -U postgres -v ON_ERROR_STOP=1 -q"
 $P -c "create database vu_test" >/dev/null
-for f in supabase/tests/000_supabase_stub.sql supabase/migrations/*.sql supabase/tests/010_rls_test.sql; do
+for f in supabase/tests/000_supabase_stub.sql supabase/migrations/*.sql supabase/tests/010_rls_test.sql supabase/tests/020_multijugador_test.sql; do
   $P -d vu_test -f "$f" 2>&1 | grep -v NOTICE || true
 done
 # la migración debe poder ejecutarse dos veces sin errores
-$P -d vu_test -f supabase/migrations/001_fase3_cuentas.sql 2>&1 | grep -v NOTICE || true
+for f in supabase/migrations/*.sql; do $P -d vu_test -f "$f" 2>&1 | grep -v NOTICE || true; done
 echo "Migración repetible: OK"

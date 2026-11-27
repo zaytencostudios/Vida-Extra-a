@@ -1,0 +1,27 @@
+# Servidor multijugador de Vida Extraña en Render (plan gratuito).
+# En Render: New → Blueprint → elige este repositorio. Después rellena las
+# variables marcadas con «sync: false» en Environment (nunca las subas al repositorio).
+services:
+  - type: web
+    name: vida-extrana
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Webs desde las que se puede jugar en línea (separadas por comas)
+      - key: CLIENT_ORIGIN
+        value: https://zaytencostudios.github.io
+      # Supabase: URL del proyecto y claves (Project Settings → API)
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false

@@ -302,6 +302,13 @@ class CloudService {
     }
   }
 
+  /** Token de acceso de la sesión (para identificarse ante el servidor multijugador). */
+  async accessToken() {
+    if (!this.client || !this.user) return null;
+    const { data } = await this.client.auth.getSession();
+    return data?.session?.access_token || null;
+  }
+
   displayName() {
     return this.profile?.display_name || this.profile?.username || this.user?.email || 'Invitado';
   }
@@ -312,8 +319,8 @@ function redirectUrl() {
   return location.origin + location.pathname;
 }
 
-function apiBase() {
-  return import.meta.env?.VITE_API_URL || '';
+export function apiBase() {
+  return (import.meta.env?.VITE_API_URL || '').replace(/\/$/, '');
 }
 
 export const cloud = new CloudService();

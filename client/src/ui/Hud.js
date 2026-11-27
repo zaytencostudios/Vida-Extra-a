@@ -62,7 +62,8 @@ export function gridToMap(x, y, k, size) {
 }
 
 export class Hud {
-  constructor(scene, { map, playerName, onAction }) {
+  constructor(scene, { map, playerName, onAction, online = false }) {
+    this.online = online;
     this.scene = scene;
     this.map = map;
     this.onAction = onAction;
@@ -121,7 +122,7 @@ export class Hud {
         tool('hammer', 'Construir y propiedades', 'build'),
         tool('heart', 'Relaciones', 'relations'),
         tool('phone', 'Teléfono', 'phone'),
-        tool('chat', 'Chat', 'chat', 2),
+        tool('chat', 'Chat del mundo', 'chat', this.online ? null : 2),
         h('span', { class: 'tool-sep' }),
         tool('map', 'Mapa', 'map'),
         (this.musicBtn = tool(music.muted ? 'mute' : 'music', 'Música: activar o silenciar', 'music')),
@@ -186,9 +187,9 @@ export class Hud {
       this.prompt.classList.add('hidden');
       this.prompt.dataset.t = '';
     }
-    const tag = cloud.signedIn ? (cloud.status === 'synced' ? 'En la nube' : STATUS_LABEL[cloud.status]) : 'Invitado · guardado local';
+    const tag = this.online ? 'Mundo en línea' : cloud.signedIn ? (cloud.status === 'synced' ? 'En la nube' : STATUS_LABEL[cloud.status]) : 'Invitado · guardado local';
     if (this.tagEl.textContent !== tag) this.tagEl.textContent = tag;
-    this.tagEl.dataset.s = cloud.signedIn ? cloud.status : 'guest';
+    this.tagEl.dataset.s = this.online ? 'synced' : cloud.signedIn ? cloud.status : 'guest';
     this.drawMinimap(player, markers);
   }
 

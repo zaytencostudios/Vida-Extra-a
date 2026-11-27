@@ -4,17 +4,44 @@ Un juego de **Zaytenco Studios**.
 
 Simulación de vida multijugador para navegador, con pixel art isométrico 2.5D y ambientación moderna. Este repositorio contiene el cliente (Phaser 3 + Vite), el servidor (Node.js + Express + Socket.IO) y un módulo compartido con la lógica que usan ambos.
 
-> **Versión 1.0.0 · Zaytenco Studios.** Una ciudad de 64 manzanas, personajes chibi, 800 vecinos, cuentas con guardado en la nube, construcción de casas, necesidades y estados de ánimo, trabajos, ladrones y policía, tiendas, banco, facturas, negocios, autobús y taxi, teléfono, y relaciones hasta el matrimonio. Próximamente: multijugador en tiempo real. La sección [Estado del proyecto](#estado-del-proyecto) indica qué está terminado y qué falta.
+> **Versión 1.0.0 · Zaytenco Studios.** Una ciudad de 64 manzanas, personajes chibi, 800 vecinos, cuentas con guardado en la nube, construcción de casas, necesidades y estados de ánimo, trabajos, ladrones y policía, tiendas, banco, facturas, negocios, autobús y taxi, teléfono, y relaciones hasta el matrimonio. Multijugador en línea con código de invitación. La sección [Estado del proyecto](#estado-del-proyecto) indica qué está terminado y qué falta.
 
 ---
 
 ## Jugar en línea
 
-El juego se publica solo en **GitHub Pages** cada vez que se sube código a `main` (archivo `.github/workflows/pages.yml`): compila el cliente, pasa las pruebas y lo publica en `https://zaytencostudios.github.io/Vida-Extra-a/`.
+Hay dos formas de publicar el juego (las dos gratuitas):
 
-Para activarlo (una sola vez): en el repositorio, **Settings → Pages → Build and deployment → Source: «GitHub Actions»**.
+| Dónde | Qué ofrece | Dirección |
+| --- | --- | --- |
+| **GitHub Pages** | El juego (en solitario, cuentas en la nube y, si hay servidor, también en línea) | `https://zaytencostudios.github.io/Vida-Extra-a/` |
+| **Render** | El servidor multijugador (y también sirve el juego) | `https://vida-extrana.onrender.com` (o el nombre que te dé Render) |
 
-En GitHub Pages se juega en solitario con guardado en el navegador. Para las cuentas en la nube, añade `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en **Settings → Secrets and variables → Actions → Variables** (la clave *anon* es pública por diseño; nunca pongas ahí la *service_role*). El multijugador necesita un servidor (Render).
+### GitHub Pages (automático)
+
+`.github/workflows/pages.yml` compila el cliente, pasa las pruebas y lo publica cada vez que se sube código a `main`.
+Para activarlo (una sola vez): **Settings → Pages → Build and deployment → Source: «GitHub Actions»**.
+
+Variables opcionales en **Settings → Secrets and variables → Actions → Variables** (después, vuelve a lanzar el flujo en la pestaña *Actions*):
+
+| Variable | Valor |
+| --- | --- |
+| `VITE_SUPABASE_URL` | URL del proyecto de Supabase (cuentas en la nube) |
+| `VITE_SUPABASE_ANON_KEY` | Clave *anon public* de Supabase (es pública por diseño) |
+| `VITE_API_URL` | Dirección del servidor de Render (multijugador) |
+
+Nunca pongas ahí la clave *service_role*.
+
+### Multijugador en Render
+
+1. Prepara Supabase (sección [Cuentas y guardado en la nube](#cuentas-y-guardado-en-la-nube-supabase)), incluida la migración `002_multijugador.sql`.
+2. En [render.com](https://render.com) (entrando con GitHub): **New → Blueprint** → elige este repositorio. Render lee `render.yaml`.
+3. Rellena las variables que pide: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. `CLIENT_ORIGIN` ya viene con la dirección de GitHub Pages.
+4. Cuando termine el despliegue, copia la dirección del servicio y ponla como variable `VITE_API_URL` en GitHub (tabla de arriba).
+
+El plan gratuito de Render se duerme tras 15 minutos sin jugadores: la primera conexión tarda alrededor de un minuto (el juego muestra «Despertando el servidor…»).
+
+Sin Supabase, el servidor también funciona: admite jugadores sin cuenta y guarda los mundos en memoria (se pierden al reiniciarse). Sirve para probar.
 
 ## Ejecutar en Linux
 
@@ -273,6 +300,20 @@ Se juega mejor con el teléfono en horizontal. Para que vaya fluido, en pantalla
 
 Limitación: los edificios de la ciudad (tiendas, oficinas…) siguen siendo sólo exteriores; tener interiores es parte de la Fase 6 (tiendas y trabajos).
 
+### ✅ Terminado (Fase 2): multijugador
+
+- **Mundos en línea** («Crear mundo» → *Mundo en línea*): código de invitación (`ABCD-2345`), **enlace de invitación** (`?unirse=CÓDIGO`), contraseña opcional, máximo de jugadores (2–16) y permisos de construcción. «Unirse a un mundo» con código y contraseña; «Mis mundos» lista también los mundos en línea.
+- **Roles:** dueño, administradores (los nombra el dueño desde la lista de jugadores) e invitados.
+- **Sincronización:** el servidor recibe tu posición 10 veces por segundo, la **valida** (no se puede atravesar edificios ni moverse más rápido que corriendo) y envía instantáneas a los demás, que te ven moverse con **interpolación** suave. Viajes en autobús, taxi, cárcel u hospital se comprueban aparte.
+- **Reloj y clima compartidos** (los marca el servidor). Dormir, trabajar o la cárcel aceleran el tiempo sólo para ti.
+- **Chat del mundo** (`Enter` o el botón de chat) con burbujas sobre los personajes y límite contra el spam.
+- **Lista de jugadores** (botón arriba en el centro) con el código, botones para copiar o compartir el enlace y el estado de la conexión.
+- **Construcción compartida:** los terrenos y las casas son de quien los compra; los demás los ven en tiempo real pero no pueden cambiarlos (salvo si los compartes).
+- **Interacciones entre jugadores** (toca a otro jugador o pulsa `E` a su lado): saludar, chocar los cinco, abrazar, bailar juntos, coquetear y besar, **con aceptación** (el otro ve «Aceptar / Rechazar»), y **transferencias de dinero**.
+- **Reconexión automática** si se corta la conexión, y si entras con la misma cuenta desde otro dispositivo se cierra la sesión anterior.
+- Cada jugador guarda sus datos (dinero, necesidades, inventario, trabajo, relaciones) en el servidor, con su cuenta.
+- Código: `server/src/multiplayer.js` (salas), `server/src/store.js` (Supabase o memoria), `shared/src/net.js` (reglas compartidas), `client/src/systems/Net.js` y `client/src/systems/Multiplayer.js`. Pruebas: `tests/multiplayer.test.js` (dos clientes reales) y `supabase/tests/020_multijugador_test.sql`.
+
 ### ✅ Música
 
 - **Banda sonora original** compuesta en tiempo real con Web Audio (`client/src/systems/Music.js`): no usa archivos ni música de terceros.
@@ -334,13 +375,13 @@ Pendiente para más adelante: coches patrulla e interiores de los edificios.
 
 | Fase | Contenido | Estado |
 | --- | --- | --- |
-| 2 | Mundos privados en el servidor, códigos y enlaces de invitación, contraseña, sincronización autoritativa de posiciones y animaciones, interpolación de jugadores remotos, chat del mundo, lista de jugadores, reconexión automática | Pendiente. El servidor de la Fase 1 sólo sirve el cliente y responde a diagnósticos. |
+| 2 | Mundos privados en el servidor, códigos y enlaces de invitación, contraseña, sincronización de posiciones y animaciones, interpolación de jugadores remotos, chat del mundo, lista de jugadores, reconexión automática | ✅ Terminada (ver «Multijugador») |
 | 5 | Necesidades, estados emocionales, inventario e interacciones con objetos | ✅ Terminada |
 | 6 | Economía, trabajos y salarios, tiendas, facturas, transferencias, negocios propios, transporte público y teléfono virtual | ✅ Terminada (transferencias entre jugadores con la Fase 2) |
 | 7 | Relaciones (de desconocidos a casados), actividades compartidas, interacciones físicas con aceptación mutua | ✅ Terminada (con vecinos; entre jugadores con la Fase 2) |
 | 8 | Optimización (atlas de texturas para reducir *draw calls*, caché del arte generado en IndexedDB), seguridad, pruebas de extremo a extremo y publicación | Pendiente |
 
-Sólo el botón de chat sigue con candado: llega con el multijugador (Fase 2).
+El botón de chat sólo funciona en los mundos en línea.
 
 ---
 
@@ -407,15 +448,16 @@ vida-extrana/
 Supabase tiene un plan gratuito que basta para este juego (no pide tarjeta). Pasos:
 
 1. Crea una cuenta en [supabase.com](https://supabase.com) y un proyecto nuevo (elige la región más cercana).
-2. En el proyecto, abre **SQL Editor**, pega el contenido de `supabase/migrations/001_fase3_cuentas.sql` y pulsa **Run**. Crea las tablas, los disparadores y las reglas de seguridad. Se puede ejecutar más de una vez sin problema.
-3. En **Authentication → URL Configuration**, pon en *Site URL* la dirección donde se juega (por ejemplo `http://localhost:5173` en desarrollo o tu dominio en producción) y añádela también en *Redirect URLs*. Los enlaces de confirmación y de recuperar contraseña vuelven ahí.
+2. En el proyecto, abre **SQL Editor**, pega el contenido de `supabase/migrations/001_fase3_cuentas.sql` y pulsa **Run**. Después haz lo mismo con `supabase/migrations/002_multijugador.sql`. Crean las tablas, los disparadores y las reglas de seguridad, y se pueden ejecutar más de una vez sin problema.
+3. En **Authentication → URL Configuration**, pon en *Site URL* la dirección donde se juega (por ejemplo `https://zaytencostudios.github.io/Vida-Extra-a/`) y añade en *Redirect URLs* todas las direcciones desde las que se juega (GitHub Pages, Render y `http://localhost:5173` para desarrollo). Los enlaces de confirmación y de recuperar contraseña vuelven ahí.
 4. (Opcional) En **Authentication → Providers → Email** decide si quieres exigir la confirmación por correo. Si la desactivas, la cuenta se puede usar al instante.
 5. En **Project Settings → API** copia los valores al archivo `.env` de la raíz del proyecto:
 
    ```bash
    VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
    VITE_SUPABASE_ANON_KEY=la-clave-anon-public
-   SUPABASE_SERVICE_ROLE_KEY=la-clave-service_role   # sólo servidor: para eliminar cuentas
+   SUPABASE_URL=https://tu-proyecto.supabase.co        # sólo servidor
+   SUPABASE_SERVICE_ROLE_KEY=la-clave-service_role   # sólo servidor: mundos en línea y eliminar cuentas
    ```
 
 6. Reinicia `npm run dev` (o vuelve a ejecutar `npm run build`). El botón de cuenta aparece arriba a la derecha del menú principal.
@@ -451,5 +493,6 @@ Las claves disponibles son `building:<tipo>`, `tree:<tipo>`, `prop:<tipo>` y `ve
   - Los atlas de texturas están previstos para la Fase 8.
 - **Primera carga.** El arte de toda la ciudad se genera al arrancar: unos segundos, según los núcleos de la CPU. En la Fase 8 se guardará en caché en IndexedDB.
 - **Efectos de sonido.** Hay música, pero todavía no hay efectos de sonido (pasos, coches, puertas).
-- **Economía sin servidor.** El dinero, las compras y las relaciones se calculan en el navegador y se guardan con el mundo. Con cuenta, la ropa comprada en tienda se guarda en este dispositivo: el armario de la nube sólo lo escribe el servidor, y la validación de compras llega con el multijugador (Fase 2).
+- **Economía validada a medias.** En los mundos en línea el servidor valida el movimiento, los terrenos y las transferencias, pero el dinero de cada jugador, sus compras y sus necesidades se calculan en su navegador. La ropa comprada en tienda se guarda en el dispositivo.
+- **Vecinos en línea.** En un mundo en línea cada jugador simula los vecinos, el tráfico y la policía en su navegador (con la misma semilla y la misma hora, así que se parecen, pero no son idénticos).
 - **Edificios.** Los edificios de la ciudad no tienen interiores: al trabajar o ir a la cárcel, el personaje «entra» y se muestra un panel (los interiores llegan con la Fase 6).

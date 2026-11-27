@@ -147,7 +147,7 @@ export class Careers {
     p.hidden = true;
     input.enabled = false;
     s.clock.speedOverride = WORK_RATE;
-    this.shift = { b, day: s.clock.day, from: Math.max(s.clock.hour, J.start), end: J.end };
+    this.shift = { b, day: s.clock.day, from: Math.max(s.clock.hour, J.start), end: J.end, startAbs: s.clock.abs };
     this.overlay = new WorkOverlay({
       place: b.name,
       title: this.title(),
@@ -160,18 +160,17 @@ export class Careers {
   updateShift() {
     const s = this.scene;
     const sh = this.shift;
-    const hour = s.clock.day === sh.day ? s.clock.hour : 24;
-    const worked = Math.max(0, Math.min(hour, sh.end) - sh.from);
-    this.overlay.update({ hour: Math.min(hour, sh.end), worked, pay: shiftPay(this.career.job, this.career.level, worked, false) });
-    if (hour >= sh.end) this.endShift(true);
+    // horas trabajadas según el tiempo propio (en línea el reloj compartido no se acelera)
+    const worked = Math.max(0, Math.min(sh.end - sh.from, (s.clock.abs - sh.startAbs) / 60));
+    this.overlay.update({ hour: sh.from + worked, worked, pay: shiftPay(this.career.job, this.career.level, worked, false) });
+    if (sh.from + worked >= sh.end - 1e-6) this.endShift(true);
   }
 
   endShift(completed) {
     const s = this.scene;
     const sh = this.shift;
     if (!sh) return;
-    const hour = s.clock.day === sh.day ? s.clock.hour : 24;
-    const worked = Math.max(0, Math.min(hour, sh.end) - sh.from);
+    const worked = Math.max(0, Math.min(sh.end - sh.from, (s.clock.abs - sh.startAbs) / 60));
     const r = finishShift(this.career, sh.day, worked, completed);
     this.career = r.career;
     // el estado de ánimo influye en el rendimiento (y en el sueldo)

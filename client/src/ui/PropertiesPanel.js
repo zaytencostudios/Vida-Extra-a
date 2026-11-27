@@ -14,11 +14,11 @@ export function openProperties(scene, tab) {
     const tabs = h('div', { class: 'tabs' });
     for (const [id, label] of [
       ['mine', `Mis terrenos (${props.ownedLots().length})`],
-      ['sale', `En venta (${scene.map.lots.filter((l) => !props.owned(l.id)).length})`],
+      ['sale', `En venta (${scene.map.lots.filter((l) => !props.taken(l.id)).length})`],
     ])
       tabs.append(h('button', { class: 'tab' + (id === which ? ' active' : ''), onclick: () => render(id) }, label));
     const list = h('div', { class: 'world-list' });
-    const lots = which === 'mine' ? props.ownedLots() : scene.map.lots.filter((l) => !props.owned(l.id)).sort((a, b) => a.price - b.price);
+    const lots = which === 'mine' ? props.ownedLots() : scene.map.lots.filter((l) => !props.taken(l.id)).sort((a, b) => a.price - b.price);
     if (!lots.length)
       list.append(h('div', { class: 'empty' }, h('p', {}, which === 'mine' ? 'Aún no tienes terrenos. Compra uno en la pestaña «En venta» o busca los carteles de «Se vende» por la ciudad.' : 'No quedan terrenos a la venta.')));
     for (const lot of lots) {
@@ -55,13 +55,13 @@ export function openProperties(scene, tab) {
 
 /** Compra un terreno si hay dinero. */
 export function buyLot(scene, lot) {
-  if (scene.properties.owned(lot.id)) return false;
+  if (scene.properties.taken(lot.id)) return false;
   if (scene.money < lot.price) {
     toast(`Te faltan ${fmt(lot.price - scene.money)} para comprar este terreno.`, 'warn', 2600);
     return false;
   }
   scene.setMoney(scene.money - lot.price);
-  scene.properties.buy(lot.id, cloud.user?.id || 'local');
+  scene.properties.buy(lot.id, scene.mp ? scene.mp.you : cloud.user?.id || 'local');
   scene.saveGame();
   toast(`¡Terreno comprado en ${lot.district}! Pulsa B estando en él para construir.`, 'ok', 3600);
   return true;

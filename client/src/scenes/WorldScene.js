@@ -15,6 +15,8 @@ import { openCharacterEditor } from '../ui/CharacterEditor.js';
 import { TouchControls } from '../ui/TouchControls.js';
 import { isTouch, TOUCH_NPC_COUNT } from '../systems/Touch.js';
 import { music } from '../systems/Music.js';
+import { Multiplayer } from '../systems/Multiplayer.js';
+import { net } from '../systems/Net.js';
 import { CLOTHING } from '../art/wardrobe.js';
 import { ownsClothing, grantClothing } from '../systems/SaveSystem.js';
 import { ACTIVITIES, FURNITURE_ACTIVITIES, PLACE_ACTIVITIES, PROP_ACTIVITIES, SHOPS, ITEMS, INTERACTIONS, MILESTONES, INVITES, STATUSES, FURNITURE_BY_ID, footprint, milestoneBlocked } from '@vida/shared';
@@ -63,6 +65,8 @@ export class WorldScene extends Phaser.Scene {
   init(data) {
     this.mode = data.mode || 'menu';
     this.worldId = data.worldId || null;
+    /** Mundo en línea: respuesta del servidor al entrar (null = partida local). */
+    this.online = data.online || null;
   }
 
   create() {
@@ -112,6 +116,7 @@ export class WorldScene extends Phaser.Scene {
     this.camCtl.cy = p.y;
     this.menu = new MainMenu({
       onPlay: (id) => this.startWorld(id),
+      onOnline: (opts) => this.startOnline(opts),
       onCharacterChanged: (ap) => this.regeneratePlayer(ap).then(() => toast('Personaje guardado', 'ok')),
     });
     this.menu.show();
@@ -155,7 +160,7 @@ export class WorldScene extends Phaser.Scene {
   // ───────────── Juego ─────────────
 
   setupPlay() {
-    const save = getWorld(this.worldId);
+    const save = this.online ? this.onlineSave() : getWorld(this.worldId);
     if (!save) {
       this.scene.restart({ mode: 'menu' });
       return;
@@ -199,6 +204,13 @@ export class WorldScene extends Phaser.Scene {
     });
     this.onTap = (p) => {
       if ((!p.wasTouch && !p.leftButtonDown()) || this.paused || this.dialog.isOpen || this.build?.active || this.isBusy() || this.choices?.isOpen) return;
+      // ¿toque sobre otro jugador?
+      const rp = this.mp?.remoteAt(p.worldX, p.worldY);
+      if (rp) {
+        if (Math.hypot(rp.x - this.player.x, rp.y - this.player.y) < 2.2) this.mp.openSocial(rp);
+        else this.player.goTo(rp.x, rp.y, () => Math.hypot(rp.x - this.player.x, rp.y - this.player.y) < 2.6 && this.mp.openSocial(rp));
+        return;
+      }
       // ¿clic sobre un vecino?
       const npc = this.npcAt(p.worldX, p.worldY);
       if (npc) {
@@ -222,6 +234,7 @@ export class WorldScene extends Phaser.Scene {
       map: this.map,
       playerName: `${ap.firstName || ''} ${ap.lastName || ''}`.trim(),
       onAction: (a) => this.handleAction(a),
+      online: !!this.online,
     });
     this.hud.setPortrait(this.textures, this.registry.get('playerKey'));
     this.hud.setMoney(this.money);
@@ -261,6 +274,10 @@ export class WorldScene extends Phaser.Scene {
     this.doors = this.map.objects.filter((o) => o.cat === 'building' && o.door && o.type !== 'house' && o.type !== 'apartment');
     this.useProps = this.map.objects.filter((o) => o.cat === 'prop' && (PROP_ACTIVITIES[o.type] || SHOPS[o.type]));
     this.economy.update();
+    if (this.online) {
+      this.mp = new Multiplayer(this, this.online);
+      this.mp.start();
+    }
     for (const a of ['interact', 'inventory', 'jobs', 'phone', 'relations', 'music', 'build', 'map', 'chat', 'pause', 'recenter', 'zoomIn', 'zoomOut', 'emoteWave', 'emoteDance', 'emoteTalk'])
       this.unsubs.push(input.on(a, () => this.handleAction(a)));
     this.unsubs.push(settings.onChange((k) => k === 'shadows' && this.world.setLighting(this.world.tint, this.world.glow, this.world.shadowAlpha)));
@@ -269,6 +286,62 @@ export class WorldScene extends Phaser.Scene {
     window.addEventListener('beforeunload', this.onUnload);
     this.cameras.main.fadeIn(500, 10, 14, 30);
     if (!save.player) toast(`¡Bienvenido a Villa Aurora, ${ap.firstName || 'vecino'}!`, 'ok', 3500);
+  }
+
+  /** Partida a partir de los datos del servidor (mundo en línea). */
+  onlineSave() {
+    const o = this.online;
+    const me = o.me || {};
+    return {
+      id: o.world.id,
+      name: o.world.name,
+      player: me.player || null,
+      mapVersion: me.player ? MAP_VERSION : undefined,
+      time: { day: o.shared.day, minutes: o.shared.minutes },
+      weather: o.shared.weather,
+      playSeconds: me.playSeconds || 0,
+      npcRel: me.npcRel || {},
+      money: me.money ?? 20000,
+      properties: o.shared.properties || {},
+      career: me.career,
+      crime: me.crime,
+      needs: me.needs,
+      inventory: me.inventory,
+      economy: me.economy,
+      rels: me.rels,
+    };
+  }
+
+  /**
+   * Conecta con el servidor y entra (o crea y entra) en un mundo en línea.
+   * opts: { code, password } | { id } | { create: { name, password, maxPlayers, build } }
+   */
+  async startOnline(opts) {
+    const ap = loadCharacter();
+    const key = `chr:pl:${appearanceKey(ap)}`;
+    try {
+      loading.show('Conectando con el servidor…');
+      if (key !== this.registry.get('playerKey') || !artService.has(key)) await this.regeneratePlayer(ap);
+      await net.connect({ onWait: (msg) => loading.show(msg) });
+      let target = opts;
+      if (opts.create) {
+        loading.show('Creando el mundo…');
+        const r = await net.call('world:create', opts.create);
+        if (!r.ok) throw new Error(r.error);
+        target = { id: r.id };
+      }
+      loading.show('Entrando al mundo…');
+      const j = await net.call('world:join', { ...target, name: `${ap.firstName || ''} ${ap.lastName || ''}`.trim(), appearance: ap, spawn: this.map.spawn });
+      if (!j.ok) throw new Error(j.error);
+      loading.hide();
+      this.cameras.main.fadeOut(350, 10, 14, 30);
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart({ mode: 'play', online: j }));
+      return true;
+    } catch (e) {
+      loading.hide();
+      toast(e.message || 'No se pudo conectar', 'warn', 4500);
+      return false;
+    }
   }
 
   /** Vecino bajo el cursor (prueba contra el rectángulo del sprite). */
@@ -747,6 +820,7 @@ export class WorldScene extends Phaser.Scene {
         m.close();
         openCharacterEditor(async (ap) => {
           const key = await this.regeneratePlayer(ap);
+          if (this.mp) net.emit('player:ap', ap);
           this.player.sheetKey = key;
           this.player.appearance = ap;
           this.player.play(this.player.anim, true);
@@ -780,6 +854,8 @@ export class WorldScene extends Phaser.Scene {
       const a = this.asAction(b.name, this.doorOptions(b));
       if (a) return a;
     }
+    const rp = this.mp?.remoteNear(pl.x, pl.y);
+    if (rp) return { text: `Interactuar con ${rp.name}`, run: () => this.mp.openSocial(rp) };
     const npc = this.peds.nearest(pl.x, pl.y, 1.7);
     if (npc) return { text: `Hablar con ${npc.profile.first}`, run: () => this.talkTo(npc) };
     const stop = this.economy.nearestStop(pl.x, pl.y, 2.2);
@@ -790,7 +866,7 @@ export class WorldScene extends Phaser.Scene {
       if (a) return a;
     }
     const sale = this.saleLotNear(pl.x, pl.y);
-    if (sale && !this.properties.owned(sale.id)) return { text: `Terreno en venta · ${'§ ' + sale.price.toLocaleString('es')}`, run: () => openLotForSale(this, sale) };
+    if (sale && !this.properties.taken(sale.id)) return { text: `Terreno en venta · ${'§ ' + sale.price.toLocaleString('es')}`, run: () => openLotForSale(this, sale) };
     const bench = pl.nearestBench();
     if (bench && !this.world.benchOccupied(bench, pl))
       return {
@@ -845,6 +921,10 @@ export class WorldScene extends Phaser.Scene {
       if (!['zoomIn', 'zoomOut', 'map'].includes(a)) return;
     }
     switch (a) {
+      case 'chat':
+        if (this.mp) this.mp.chat.open();
+        else toast(PHASE_TEXT.chat, 'info', 3000);
+        break;
       case 'inventory':
         if (document.querySelector('.modal-backdrop')) return;
         openInventory(this.life, { onUse: (id) => this.life.use(id), onDrop: (id) => this.life.drop(id) });
@@ -882,6 +962,7 @@ export class WorldScene extends Phaser.Scene {
           onSettings: () => openSettings(() => this.setPaused(false)),
           onMenu: () => {
             this.saveGame();
+            this.mp?.leave();
             cloud.syncNow();
             this.cameras.main.fadeOut(300, 10, 14, 30);
             this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart({ mode: 'menu' }));
@@ -938,6 +1019,8 @@ export class WorldScene extends Phaser.Scene {
 
   saveGame() {
     if (this.mode !== 'play' || !this.player) return;
+    // en línea: tus datos personales van al servidor; las casas se envían al cambiar
+    if (this.mp) return this.mp.save();
     updateWorld(this.worldId, {
       player: { x: this.player.seated ? this.player.seated.x + 0.5 : this.player.x, y: this.player.seated ? this.player.seated.y + 1.3 : this.player.y, dir: this.player.dir },
       time: { day: this.clock.day, minutes: this.clock.minutes },
@@ -1009,6 +1092,7 @@ export class WorldScene extends Phaser.Scene {
           this.player.sync();
         } else this.player.update(dt);
         this.playSeconds += dt;
+        this.mp?.update(dt);
       }
       const peds = this.peds.positions();
       peds.push(...this.police.positions());
@@ -1030,7 +1114,7 @@ export class WorldScene extends Phaser.Scene {
     this.bubbles.update();
     if (this.properties) {
       this.properties.updateGlow(glow);
-      if (!this.build.active) this.properties.setActiveLot(this.properties.ownedLotAt(this.player.x, this.player.y)?.id || null);
+      if (!this.build.active) this.properties.setActiveLot(this.properties.takenLotAt(this.player.x, this.player.y)?.id || null);
     }
     if (this.player) {
       const sp = gridToScreen(this.player.x, this.player.y);
@@ -1083,6 +1167,7 @@ export class WorldScene extends Phaser.Scene {
     this.relations?.destroy();
     this.choices?.close();
     this.touch?.destroy();
+    this.mp?.destroy();
     if (this.build?.active) this.build.exit();
     if (this.onUnload) window.removeEventListener('beforeunload', this.onUnload);
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.remove());
