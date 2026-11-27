@@ -191,6 +191,11 @@ export const FURNITURE_ACTIVITIES = Object.freeze({
   bed_single: ['sleep', 'nap'],
   bed_double: ['sleep', 'nap'],
   sofa: ['nap'],
+  armchair: ['read', 'nap'],
+  lounger: ['nap'],
+  counter: ['fridge_snack', 'cook'],
+  dining_table: ['fridge_snack'],
+  wardrobe: [], // cambiarse de ropa (lo añade el cliente)
   shower: ['shower'],
   bathtub: ['bath', 'shower'],
   toilet: ['toilet'],

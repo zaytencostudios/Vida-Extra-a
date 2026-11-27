@@ -250,7 +250,14 @@ export class InteriorScene extends Phaser.Scene {
     const ws = this.ws;
     const p = this.player;
     if (!p || !this.info) return null; // aún se está creando
-    if (p.seated) return { text: 'Levantarse', run: () => this.standUp() };
+    if (p.seated) {
+      // sentado en una butaca, silla o inodoro: sus acciones y levantarse
+      const o = this.info.prop.objects.find((x) => x.id === p.seated.furniture);
+      const f = o ? this.furnitureOptions(o) : null;
+      const opts = (f?.opts || []).filter((x) => x.label !== 'Sentarse');
+      if (opts.length) return ws.asAction(f.title, [...opts, { label: 'Levantarse', run: () => this.standUp() }]);
+      return { text: 'Levantarse', run: () => this.standUp() };
+    }
     const svc = this.info.service;
     if (svc && Math.hypot(svc.x + 0.5 - p.x, svc.y + 0.5 - p.y) < 1.3) return ws.asAction(this.building.name, this.serviceOptions());
     const f = this.furnitureNear(p.x, p.y);

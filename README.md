@@ -311,6 +311,12 @@ Limitación: los edificios de la ciudad (tiendas, oficinas…) siguen siendo só
 - **Exámenes de trabajo:** los empleos legales piden aprobar un examen de **5 preguntas** sobre el oficio (hay que acertar **4**). Se hace desde la bolsa de trabajo (`J`) o pidiendo trabajo en el mostrador del lugar. Si suspendes, puedes repetirlo al día siguiente. Los cajeros y empleados de banco tienen además una cuenta de cambio.
 - Código: `shared/src/interiors.js` (planos de los interiores, con pruebas de que nada se solapa y todo es accesible), `shared/src/exams.js` (preguntas), `client/src/scenes/InteriorScene.js` y `openExam` en `client/src/ui/CareerUI.js`.
 
+### ✅ Muebles de la casa
+
+- **Toca un mueble** (o acércate y pulsa `E`) para usarlo: tu personaje camina hasta él y te muestra lo que puedes hacer. Si tienes varios muebles al lado (ducha e inodoro, estufa y refrigerador…), el menú junta las opciones de todos.
+- Sentarte en el inodoro te deja **usar el baño**. Sentado en un sofá o sillón aparecen sus acciones (siesta, leer…).
+- Usos: cama (dormir, siesta), sofá (siesta), sillón (leer, siesta), camastro (siesta), regadera, tina, inodoro, lavabo, fregadero, refrigerador, estufa, encimera y mesa (comer, cocinar), asador, tele, computadora, librero y **ropero (cambiarse de ropa)**.
+
 ### ✅ Minijuegos de los trabajos
 
 - Durante el turno aparece el botón **⭐ Tarea** (una al empezar y otra cada 2 horas, hasta 3 por turno). Cada tarea es un minijuego de unos segundos por ronda; cuanto mejor lo hagas, más **dinero extra** (hasta 1,5 horas de sueldo por tarea). Mientras juegas, el reloj va a velocidad normal.

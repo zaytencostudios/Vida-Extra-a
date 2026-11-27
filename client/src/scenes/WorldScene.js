@@ -224,6 +224,7 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
       const g = screenToGrid(p.worldX, p.worldY);
+      if (!this.inside && this.tapFurniture(g.x, g.y)) return;
       const target = this.player.goTo(g.x, g.y);
       if (target) {
         this.markerPos = target;
@@ -718,10 +719,15 @@ export class WorldScene extends Phaser.Scene {
     return opts;
   }
 
-  /** Mueble de tu casa con actividades a menos de 1,6 baldosas. */
+  /** Mueble de tu casa con actividades a menos de 1,6 baldosas (el más cercano). */
   furnitureNear(x, y) {
+    return this.furnitureAllNear(x, y)[0] || null;
+  }
+
+  /** Todos los muebles de tu casa que puedes usar desde aquí, del más cercano al más lejano. */
+  furnitureAllNear(x, y) {
     const lot = this.properties.ownedLotAt(x, y);
-    if (!lot) return null;
+    if (!lot) return [];
     const p = this.properties.props[lot.id];
     const px = Math.floor(x);
     const py = Math.floor(y);
@@ -734,8 +740,7 @@ export class WorldScene extends Phaser.Scene {
       if (!dx || !dy) return step(px, py, tx, ty);
       return (step(px, py, px + dx, py) && step(px + dx, py, tx, ty)) || (step(px, py, px, py + dy) && step(px, py + dy, tx, ty));
     };
-    let best = null;
-    let bd = 1.6;
+    const out = [];
     for (const o of p?.objects || []) {
       if (!FURNITURE_ACTIVITIES[o.t]) continue;
       const item = FURNITURE_BY_ID[o.t];
@@ -743,17 +748,83 @@ export class WorldScene extends Phaser.Scene {
       const cx = Math.max(o.x, Math.min(px, o.x + w - 1));
       const cy = Math.max(o.y, Math.min(py, o.y + d - 1));
       const dist = Math.hypot(Math.max(o.x - x, 0, x - (o.x + w)), Math.max(o.y - y, 0, y - (o.y + d)));
-      if (dist < bd && reach(cx, cy)) {
-        bd = dist;
-        best = { o, item };
+      if (dist < 1.6 && reach(cx, cy)) out.push({ o, item, dist });
+    }
+    return out.sort((a, b) => a.dist - b.dist);
+  }
+
+  /** Acción para los muebles cercanos: si hay varios, un menú con las opciones de todos. */
+  furnitureAction(list) {
+    if (list.length === 1) return this.asAction(list[0].item.name, this.furnitureOptions(list[0]));
+    const seen = new Set();
+    const opts = [];
+    for (const f of list) {
+      if (seen.has(f.item.id)) continue;
+      seen.add(f.item.id);
+      for (const o of this.furnitureOptions(f)) opts.push({ ...o, label: `${f.item.name}: ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}` });
+    }
+    return this.asAction(list.map((f) => f.item.name).filter((n, i, a) => a.indexOf(n) === i).join(' · '), opts);
+  }
+
+  /** Toque sobre un mueble de tu casa: ir hasta él y abrir sus opciones. */
+  tapFurniture(gx, gy) {
+    const lot = this.properties.ownedLotAt(gx, gy);
+    if (!lot) return false;
+    const tx = Math.floor(gx);
+    const ty = Math.floor(gy);
+    const o = this.properties.props[lot.id]?.objects.find((ob) => {
+      if (!FURNITURE_ACTIVITIES[ob.t]) return false;
+      const { w, d } = footprint(FURNITURE_BY_ID[ob.t], ob.r || 0);
+      return tx >= ob.x && ty >= ob.y && tx < ob.x + w && ty < ob.y + d;
+    });
+    if (!o) return false;
+    const pl = this.player;
+    const open = () => {
+      const near = this.furnitureAllNear(pl.x, pl.y);
+      const f = near.find((n) => n.o === o);
+      if (!f) return toast('No llegas: acércate por otro lado', 'info', 1800);
+      const opts = this.furnitureOptions(f);
+      if (opts.length === 1) opts[0].run();
+      else this.choices.open(f.item.name, opts);
+    };
+    if (this.furnitureAllNear(pl.x, pl.y).some((n) => n.o === o)) {
+      open();
+      return true;
+    }
+    // la baldosa libre más cercana junto al mueble (sin pared de por medio)
+    const { w, d } = footprint(FURNITURE_BY_ID[o.t], o.r || 0);
+    const cands = [];
+    for (let y = o.y - 1; y <= o.y + d; y++)
+      for (let x = o.x - 1; x <= o.x + w; x++) {
+        if (x >= o.x && y >= o.y && x < o.x + w && y < o.y + d) continue;
+        if (this.map.isBlocked(x, y)) continue;
+        // desde esa baldosa se tiene que poder usar (sin pared de por medio)
+        if (!this.furnitureAllNear(x + 0.5, y + 0.5).some((n) => n.o === o)) continue;
+        cands.push({ x, y, dd: Math.hypot(x + 0.5 - pl.x, y + 0.5 - pl.y) });
+      }
+    cands.sort((a, b) => a.dd - b.dd);
+    for (const c of cands) {
+      const t = pl.goTo(c.x, c.y, open);
+      if (t) {
+        this.markerPos = t;
+        this.markerT = 1;
+        return true;
       }
     }
-    return best;
+    return false;
+  }
+
+  /** Mueble de una casa al que pertenece un asiento (o null si es un banco de la calle). */
+  seatFurniture(bench) {
+    if (!bench || bench.furniture === undefined) return null;
+    const lot = this.properties.lotAt(bench.x, bench.y);
+    return (lot && this.properties.props[lot.id]?.objects.find((o) => o.id === bench.furniture)) || null;
   }
 
   furnitureOptions({ item }) {
     const cut = this.economy.powerCut;
     const seat = item.seat && item.id !== 'toilet' ? [{ label: 'Sentarse', run: () => this.player.interact() }] : [];
+    if (item.id === 'wardrobe') seat.push({ label: 'Cambiarse de ropa', run: () => this.openFitting() });
     return seat.concat(FURNITURE_ACTIVITIES[item.id].map((id) => {
       const A = ACTIVITIES[id];
       const off = cut && NEEDS_POWER.has(id);
@@ -842,19 +913,24 @@ export class WorldScene extends Phaser.Scene {
       fit.textContent = 'Ir al probador (cambiar de ropa)';
       fit.onclick = () => {
         m.close();
-        openCharacterEditor(async (ap) => {
-          const key = await this.regeneratePlayer(ap);
-          if (this.mp) net.emit('player:ap', ap);
-          this.player.sheetKey = key;
-          this.player.appearance = ap;
-          this.player.play(this.player.anim, true);
-          this.hud.setPortrait(this.textures, key);
-          toast('¡Te ves genial!', 'ok');
-        });
+        this.openFitting();
       };
       m.body.append(list, fit);
     };
     render();
+  }
+
+  /** Probador / armario: cambiar de ropa y de look. */
+  openFitting() {
+    openCharacterEditor(async (ap) => {
+      const key = await this.regeneratePlayer(ap);
+      if (this.mp) net.emit('player:ap', ap);
+      this.player.sheetKey = key;
+      this.player.appearance = ap;
+      this.player.play(this.player.anim, true);
+      this.hud.setPortrait(this.textures, key);
+      toast('¡Te ves genial!', 'ok');
+    });
   }
 
   /** Acción de la tecla E según lo que haya cerca (también se muestra como aviso en pantalla). */
@@ -869,10 +945,16 @@ export class WorldScene extends Phaser.Scene {
       if (n && n.visible && Math.hypot(n.x - pl.x, n.y - pl.y) < 1.7) return { text: `Hablar con ${n.profile.first}`, run: () => this.talkTo(n) };
     }
     if (!pl.seated) {
-      const fur = this.furnitureNear(pl.x, pl.y);
-      if (fur) return this.asAction(fur.item.name, this.furnitureOptions(fur));
+      const fur = this.furnitureAllNear(pl.x, pl.y);
+      if (fur.length) return this.furnitureAction(fur);
     }
-    if (pl.seated) return { text: 'Levantarse', run: () => pl.interact() };
+    if (pl.seated) {
+      // sentado en un mueble con usos (inodoro, sofá…): sus acciones y levantarse
+      const fo = this.seatFurniture(pl.seated);
+      const item = fo && FURNITURE_ACTIVITIES[fo.t] ? FURNITURE_BY_ID[fo.t] : null;
+      if (item) return this.asAction(item.name, [...this.furnitureOptions({ item }).filter((o) => o.label !== 'Sentarse'), { label: 'Levantarse', run: () => pl.interact() }]);
+      return { text: 'Levantarse', run: () => pl.interact() };
+    }
     // junto a una puerta mandan sus opciones; a los vecinos se les puede hablar con clic
     const b = this.doorNear(pl.x, pl.y);
     if (b) {
@@ -897,6 +979,7 @@ export class WorldScene extends Phaser.Scene {
     const sale = this.saleLotNear(pl.x, pl.y);
     if (sale && !this.properties.taken(sale.id)) return { text: `Terreno en venta · ${'§ ' + sale.price.toLocaleString('es')}`, run: () => openLotForSale(this, sale) };
     const bench = pl.nearestBench();
+    if (bench && !this.world.benchOccupied(bench, pl) && this.seatFurniture(bench)?.t === 'toilet') return { text: 'Usar el baño', run: () => this.life.start('toilet', { sub: 'Inodoro' }) };
     if (bench && !this.world.benchOccupied(bench, pl))
       return {
         text: 'Sentarse',
