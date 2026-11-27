@@ -1,5 +1,6 @@
 import { h, icon, modal, uiRoot } from './dom.js';
 import { toast } from './Toast.js';
+import { isTouch } from '../systems/Touch.js';
 import { NEEDS, ITEMS, MAX_SLOTS, moodLabel, MOODS } from '@vida/shared';
 
 const money = (v) => '§ ' + Math.round(v).toLocaleString('es');
@@ -110,9 +111,11 @@ export class NeedsWidget {
     this.moodEl = h('div', { class: 'mood' });
     this.toggle = h('button', { class: 'needs-toggle', title: 'Mostrar u ocultar necesidades' }, icon('heart', 14));
     this.el = h('div', { class: 'needs panel compact' }, h('div', { class: 'needs-head' }, this.moodEl, this.toggle), list);
-    let collapsed = false;
+    // en celulares en horizontal empieza plegado (sólo el ánimo) para no tapar el joystick
+    let collapsed = isTouch() && window.innerHeight < 500;
     try {
-      collapsed = localStorage.getItem('ve.needs.collapsed') === '1';
+      const saved = localStorage.getItem('ve.needs.collapsed');
+      if (saved !== null) collapsed = saved === '1';
     } catch {}
     this.el.classList.toggle('collapsed', collapsed);
     this.toggle.addEventListener('click', () => {

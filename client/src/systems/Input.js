@@ -9,6 +9,8 @@ class InputManager {
     this.down = new Set();
     this.pressedQueue = [];
     this.enabled = true;
+    /** Joystick táctil: { x, y, run } en coordenadas de pantalla (-1..1) o null. */
+    this.stick = null;
     this.listeners = new Map();
     window.addEventListener('keydown', (e) => this.onKey(e, true));
     window.addEventListener('keyup', (e) => this.onKey(e, false));

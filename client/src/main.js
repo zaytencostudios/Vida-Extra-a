@@ -6,6 +6,9 @@ import '@fontsource/inter/600.css';
 import './styles/main.css';
 import { BootScene } from './scenes/BootScene.js';
 import { WorldScene } from './scenes/WorldScene.js';
+import { isTouch } from './systems/Touch.js';
+
+if (isTouch()) document.body.classList.add('touch');
 
 const game = new Phaser.Game({
   type: Phaser.WEBGL,
@@ -20,7 +23,7 @@ const game = new Phaser.Game({
     height: window.innerHeight,
   },
   fps: { target: 60, smoothStep: true },
-  input: { mouse: { preventDefaultWheel: true } },
+  input: { mouse: { preventDefaultWheel: true }, activePointers: 3 },
   scene: [BootScene, WorldScene],
 });
 

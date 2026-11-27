@@ -12,6 +12,8 @@ import { Relations } from '../systems/Relations.js';
 import { ChoiceMenu, NeedsWidget, openInventory, openShop } from '../ui/LifeUI.js';
 import { openPhone, openRelations, openBusStops } from '../ui/PhoneUI.js';
 import { openCharacterEditor } from '../ui/CharacterEditor.js';
+import { TouchControls } from '../ui/TouchControls.js';
+import { isTouch, TOUCH_NPC_COUNT } from '../systems/Touch.js';
 import { CLOTHING } from '../art/wardrobe.js';
 import { ownsClothing, grantClothing } from '../systems/SaveSystem.js';
 import { ACTIVITIES, FURNITURE_ACTIVITIES, PLACE_ACTIVITIES, PROP_ACTIVITIES, SHOPS, ITEMS, INTERACTIONS, MILESTONES, INVITES, STATUSES, FURNITURE_BY_ID, footprint, milestoneBlocked } from '@vida/shared';
@@ -67,7 +69,7 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#3f5d36');
     this.world = new WorldRenderer(this, this.map);
     this.traffic = new Traffic(this, this.world);
-    this.peds = new Pedestrians(this, this.world, this.registry.get('npcKeys'), NPC_COUNT, 5, this.registry.get('npcAppearances') || []);
+    this.peds = new Pedestrians(this, this.world, this.registry.get('npcKeys'), isTouch() ? TOUCH_NPC_COUNT : NPC_COUNT, 5, this.registry.get('npcAppearances') || []);
     this.bubbles = new Bubbles(this);
     this.police = new Police(this, this.world, this.peds, { policeKeys: this.registry.get('policeKeys'), thiefKeys: this.registry.get('thiefKeys') });
     this.dialog = new DialogPanel();
@@ -186,8 +188,15 @@ export class WorldScene extends Phaser.Scene {
     this.markerT = 0;
     this.npcRel = { ...(save.npcRel || {}) };
     this.npcDaily = {};
+    // ratón: al pulsar; táctil: al soltar el dedo si no fue un gesto de cámara (arrastrar o pellizcar)
     this.input.on('pointerdown', (p) => {
-      if (!p.leftButtonDown() || this.paused || this.dialog.isOpen || this.build?.active || this.isBusy() || this.choices?.isOpen) return;
+      if (!p.wasTouch) this.onTap(p);
+    });
+    this.input.on('pointerup', (p) => {
+      if (p.wasTouch && !this.camCtl.wasGesture()) this.onTap(p);
+    });
+    this.onTap = (p) => {
+      if ((!p.wasTouch && !p.leftButtonDown()) || this.paused || this.dialog.isOpen || this.build?.active || this.isBusy() || this.choices?.isOpen) return;
       // ¿clic sobre un vecino?
       const npc = this.npcAt(p.worldX, p.worldY);
       if (npc) {
@@ -205,7 +214,7 @@ export class WorldScene extends Phaser.Scene {
         this.markerT = 1;
         this.camCtl.recenter();
       } else toast('No se puede llegar ahí', 'warn', 1400);
-    });
+    };
 
     this.hud = new Hud(this, {
       map: this.map,
@@ -242,6 +251,11 @@ export class WorldScene extends Phaser.Scene {
     this.choices = new ChoiceMenu();
     this.needsWidget = new NeedsWidget(() => openInventory(this.life, { onUse: (id) => this.life.use(id), onDrop: (id) => this.life.drop(id) }));
     this.hud.attachNeeds(this.needsWidget);
+    if (isTouch()) {
+      this.touch = new TouchControls((a) => this.handleAction(a));
+      const portrait = () => window.innerHeight > window.innerWidth;
+      if (portrait()) setTimeout(() => toast('Consejo: gira el teléfono en horizontal para ver más ciudad', 'info', 4500), 1500);
+    }
     this.doors = this.map.objects.filter((o) => o.cat === 'building' && o.door && o.type !== 'house' && o.type !== 'apartment');
     this.useProps = this.map.objects.filter((o) => o.cat === 'prop' && (PROP_ACTIVITIES[o.type] || SHOPS[o.type]));
     this.economy.update();
@@ -1006,6 +1020,10 @@ export class WorldScene extends Phaser.Scene {
       this.drawMarker(dt);
       const ca = this.contextAction();
       const prompt = ca ? (ca.key ? { key: ca.key, text: ca.text } : ca.text) : null;
+      if (this.touch) {
+        this.touch.setAction(ca?.text || null);
+        this.touch.setVisible(!this.build.active && !this.dialog.isOpen && !this.isBusy());
+      }
       // etiquetas de nombre de los vecinos y agentes cercanos; los ladrones en huida se señalan
       const fleeing = new Set(this.police.events.filter((e) => e.phase === 'flee').map((e) => e.thief));
       for (const n of this.peds.npcs) {
@@ -1046,6 +1064,7 @@ export class WorldScene extends Phaser.Scene {
     this.life?.destroy();
     this.relations?.destroy();
     this.choices?.close();
+    this.touch?.destroy();
     if (this.build?.active) this.build.exit();
     if (this.onUnload) window.removeEventListener('beforeunload', this.onUnload);
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.remove());

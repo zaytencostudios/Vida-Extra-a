@@ -98,6 +98,13 @@ export class Player extends Character {
       vy -= 1;
     }
     this.running = input.isDown('run');
+    // joystick táctil (pantalla → rejilla isométrica)
+    if (vx === 0 && vy === 0 && input.stick && input.enabled) {
+      const s = input.stick;
+      vx = s.x + s.y;
+      vy = s.y - s.x;
+      this.running = s.run;
+    }
     let moving = false;
     if (vx !== 0 || vy !== 0) {
       this.stop();

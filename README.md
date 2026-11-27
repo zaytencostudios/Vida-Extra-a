@@ -109,6 +109,22 @@ npm run test:db
 
 Puedes cambiar todas las teclas en **Configuración → Controles**. Los cambios se guardan en el navegador.
 
+### En celular y tableta
+
+El juego detecta las pantallas táctiles y muestra controles propios:
+
+| Acción | Gesto |
+| --- | --- |
+| Moverse | Joystick (abajo a la izquierda); empújalo hasta el borde para correr |
+| Caminar hasta un punto o hablar con un vecino | Tocar el suelo o al vecino |
+| Interactuar (la tecla E) | Botón naranja **E** (abajo a la derecha) o tocar el aviso en pantalla |
+| Mover la cámara | Arrastrar con un dedo |
+| Zoom | Pellizcar con dos dedos |
+| Saludar, bailar, hablar, centrar la cámara, pantalla completa | Botones redondos junto al botón E |
+| Inventario, trabajo, construir, relaciones, teléfono, mapa, pausa | Barra inferior |
+
+Se juega mejor con el teléfono en horizontal. Para que vaya fluido, en pantallas táctiles la ciudad tiene 320 vecinos en lugar de 800 (`TOUCH_NPC_COUNT` en `client/src/systems/Touch.js`). La interfaz respeta las zonas seguras de los teléfonos con muesca.
+
 ---
 
 ## Estado del proyecto

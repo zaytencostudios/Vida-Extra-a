@@ -609,6 +609,7 @@ export class BuildMode {
       h('div', { class: 'bt-title' }, icon('hammer', 18), h('div', {}, h('div', { class: 'p-name' }, `Terreno en ${lot.district}`), h('div', { class: 'muted small' }, `${lot.w}×${lot.d} baldosas · `, this.valueEl))),
       this.moneyEl,
       h('div', { class: 'bt-group' }, h('span', { class: 'muted small' }, 'Paredes'), cutBtns),
+      h('button', { class: 'btn ghost', title: 'Girar mueble (R)', onclick: () => this.rotate(1) }, icon('rotate', 16), 'Girar'),
       h('button', { class: 'btn ghost', title: 'Deshacer (Ctrl+Z)', onclick: () => this.undo() }, icon('back', 16), 'Deshacer'),
       h('button', { class: 'btn ghost', title: 'Compartir la propiedad', onclick: () => openShare(this.scene, this.lotId) }, icon('user', 16), 'Compartir'),
       h('button', { class: 'btn primary', title: 'Salir (B o Esc)', onclick: () => this.exit() }, 'Listo')

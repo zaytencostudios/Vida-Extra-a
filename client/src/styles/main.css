@@ -55,7 +55,8 @@ body {
 
 #ui > .hud,
 #ui > .main-menu,
-#ui > .toasts {
+#ui > .toasts,
+#ui > .touch-controls {
   pointer-events: none;
 }
 
@@ -2175,4 +2176,328 @@ body.building .prompt {
 .badge.love {
   background: rgba(255, 143, 171, 0.25);
   color: #ffd0dc;
+}
+
+/* ───────────── Celular y tabletas ───────────── */
+.prompt {
+  cursor: pointer;
+}
+#game canvas {
+  touch-action: none;
+}
+body.touch {
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body.touch input,
+body.touch textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+}
+.touch-controls.hidden {
+  display: none;
+}
+.touch-controls > * {
+  pointer-events: auto;
+}
+.joy {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  width: 136px;
+  height: 136px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+.joy-base {
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: rgba(16, 21, 40, 0.45);
+  border: 2px solid rgba(255, 236, 205, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s;
+}
+.joy.active .joy-base {
+  background: rgba(16, 21, 40, 0.65);
+}
+.joy-knob {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffbf72, #ff9a4d);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.touch-action {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, #ffbf72, #ff7a59);
+  color: #2a160a;
+  font-family: var(--font-pixel);
+  font-size: 30px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  touch-action: none;
+}
+.touch-action.idle {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+.touch-action:active {
+  transform: scale(0.94);
+}
+.touch-side {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: calc(176px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.touch-small {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  touch-action: none;
+}
+.touch-small .emo {
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* HUD en pantallas táctiles: zonas seguras, botones grandes y paneles compactos */
+body.touch .hud-tl {
+  top: max(10px, env(safe-area-inset-top, 0px));
+  left: max(10px, env(safe-area-inset-left, 0px));
+}
+body.touch .hud-tr {
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+}
+body.touch .hud-bottom {
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 20px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+body.touch .hud-bottom .tool {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+body.touch .hud-bl {
+  display: none;
+}
+body.touch .prompt {
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 16px;
+  font-size: 14px;
+  max-width: calc(100vw - 330px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.touch .prompt .keycap {
+  display: none;
+}
+body.touch .needs {
+  left: max(10px, env(safe-area-inset-left, 0px));
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 86px);
+  bottom: auto;
+  width: 170px;
+}
+body.touch .choice-menu {
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+}
+body.touch .choice,
+body.touch .btn {
+  min-height: 42px;
+}
+body.touch .btn.small {
+  min-height: 36px;
+}
+body.touch .work-overlay {
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 70px);
+}
+body.touch .fps {
+  display: none;
+}
+/* teléfonos (pantallas bajas o estrechas) */
+@media (max-height: 500px), (max-width: 620px) {
+  body.touch .portrait {
+    width: 40px;
+    height: 40px;
+  }
+  body.touch .hud-tl {
+    padding: 6px 10px 6px 6px;
+    gap: 8px;
+  }
+  body.touch .p-name {
+    font-size: 13px;
+  }
+  body.touch .p-place,
+  body.touch .p-tag {
+    display: none;
+  }
+  body.touch .clock-time {
+    font-size: 20px;
+  }
+  body.touch .clock {
+    gap: 8px;
+  }
+  body.touch .weather .wlabel {
+    display: none;
+  }
+  body.touch .minimap {
+    width: 132px;
+    height: auto;
+  }
+  body.touch .money {
+    font-size: 15px;
+  }
+  body.touch .needs {
+    top: calc(max(10px, env(safe-area-inset-top, 0px)) + 62px);
+    width: 150px;
+    padding: 6px 8px;
+  }
+  body.touch .needs-list {
+    gap: 2px 6px;
+  }
+  body.touch .need-label {
+    font-size: 9px;
+  }
+  body.touch .joy {
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+    width: 116px;
+    height: 116px;
+  }
+  body.touch .joy-base {
+    width: 100px;
+    height: 100px;
+  }
+  body.touch .touch-action {
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    width: 64px;
+    height: 64px;
+  }
+  body.touch .touch-side {
+    bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+    flex-direction: row-reverse;
+    right: max(96px, env(safe-area-inset-right, 0px));
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+  body.touch .touch-small {
+    width: 38px;
+    height: 38px;
+  }
+  body.touch .prompt {
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 40px);
+  }
+  body.touch .dialog {
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  body.touch .modal {
+    max-height: 92vh;
+  }
+}
+/* celular en vertical: el joystick sube para no tapar la barra */
+@media (orientation: portrait) and (max-width: 620px) {
+  body.touch .joy {
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  }
+  body.touch .touch-side {
+    flex-direction: column;
+    right: max(14px, env(safe-area-inset-right, 0px));
+    bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+  body.touch .touch-action {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+  body.touch .prompt {
+    bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* pantallas bajas (celular en horizontal): menú, ventanas y teléfono compactos */
+.modal-body {
+  min-height: 0;
+}
+@media (max-height: 500px) {
+  .main-menu {
+    align-items: flex-start;
+    padding: max(10px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-left, 0px)) 10px;
+    overflow-y: auto;
+  }
+  .menu-left {
+    gap: 10px;
+    width: min(380px, 60vw);
+  }
+  .logo-a,
+  .logo-b {
+    font-size: 34px;
+  }
+  .logo-b {
+    margin-left: 20px;
+  }
+  .logo-sub {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+  .menu-list {
+    padding: 4px;
+  }
+  .menu-item {
+    padding: 6px 10px;
+  }
+  .menu-item .mi-sub {
+    display: none;
+  }
+  .menu-footer {
+    display: none;
+  }
+  .modal {
+    max-height: 94vh;
+  }
+  .modal-head {
+    padding-top: 10px;
+    padding-bottom: 6px;
+  }
+  .phone-home {
+    padding: 0 0 8px;
+  }
+  .phone-clock {
+    font-size: 28px;
+  }
+  .app-icon {
+    width: 38px;
+    height: 38px;
+  }
+  .app {
+    padding: 6px 4px;
+  }
 }

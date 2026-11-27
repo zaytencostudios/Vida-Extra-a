@@ -32,12 +32,14 @@ export class CameraController {
     });
     scene.input.on('pointerdown', (p) => {
       if (this.locked) return;
+      if (p.wasTouch) return this.touchDown(p);
       if (p.rightButtonDown() || p.middleButtonDown()) {
         this.drag = { x: p.x, y: p.y, cx: this.cx, cy: this.cy };
         this.follow = false;
       }
     });
     scene.input.on('pointermove', (p) => {
+      if (p.wasTouch) return this.touchMove(p);
       if (!this.drag) return;
       if (!p.rightButtonDown() && !p.middleButtonDown()) {
         this.drag = null;
@@ -47,10 +49,89 @@ export class CameraController {
       this.cx = this.drag.cx - (p.x - this.drag.x) / z;
       this.cy = this.drag.cy - (p.y - this.drag.y) / z;
     });
-    scene.input.on('pointerup', () => {
+    scene.input.on('pointerup', (p) => {
+      if (p.wasTouch) return this.touchUp(p);
       this.drag = null;
     });
+    /** Gestos táctiles: un dedo arrastra la vista, dos dedos hacen zoom (pellizcar) y la desplazan. */
+    this.touches = new Map();
+    this.gesture = null;
     scene.input.mouse?.disableContextMenu();
+  }
+
+  // ───────── táctil ─────────
+
+  touchPoints() {
+    return [...this.touches.values()];
+  }
+
+  touchDown(p) {
+    this.touches.set(p.id, { x: p.x, y: p.y, sx: p.x, sy: p.y });
+    const pts = this.touchPoints();
+    if (pts.length === 2) {
+      const [a, b] = pts;
+      this.gesture = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: this.cam.zoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, cx: this.cx, cy: this.cy };
+      this.follow = false;
+      this.usedGesture = true;
+    } else if (pts.length === 1) {
+      this.gesture = { kind: 'maybe', x: p.x, y: p.y, cx: this.cx, cy: this.cy };
+      this.usedGesture = false;
+    }
+  }
+
+  touchMove(p) {
+    const t = this.touches.get(p.id);
+    if (!t || !p.isDown) return;
+    t.x = p.x;
+    t.y = p.y;
+    const g = this.gesture;
+    if (!g) return;
+    if (g.kind === 'pinch') {
+      const [a, b] = this.touchPoints();
+      if (!b) return;
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const z = Math.max(ZOOM_STEPS[0], Math.min(ZOOM_STEPS[ZOOM_STEPS.length - 1], g.z0 * (d / g.d0)));
+      this.zoomTarget = z;
+      this.cam.setZoom(z);
+      this.zoomAnchor = null;
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      this.cx = g.cx - (mx - g.mx) / z;
+      this.cy = g.cy - (my - g.my) / z;
+      return;
+    }
+    // un dedo: arrastrar la vista (no en el modo construcción, donde un dedo construye)
+    if (this.scene.build?.active) return;
+    const moved = Math.hypot(p.x - g.x, p.y - g.y);
+    if (g.kind === 'maybe' && moved > 12) {
+      g.kind = 'pan';
+      this.follow = false;
+      this.usedGesture = true;
+    }
+    if (g.kind === 'pan') {
+      const z = this.cam.zoom;
+      this.cx = g.cx - (p.x - g.x) / z;
+      this.cy = g.cy - (p.y - g.y) / z;
+      this.drag = g;
+    }
+  }
+
+  touchUp(p) {
+    this.touches.delete(p.id);
+    const pts = this.touchPoints();
+    if (!pts.length) {
+      this.gesture = null;
+      this.drag = null;
+    } else if (pts.length === 1 && this.gesture?.kind === 'pinch') {
+      // queda un dedo tras pellizcar: sigue desplazando desde ahí
+      const [a] = pts;
+      this.gesture = { kind: 'pan', x: a.x, y: a.y, cx: this.cx, cy: this.cy };
+    }
+  }
+
+  /** ¿El último toque fue un gesto de cámara (y no un toque para caminar)? */
+  wasGesture() {
+    return !!this.usedGesture;
   }
 
   setTarget(t) {

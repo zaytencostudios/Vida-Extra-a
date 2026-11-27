@@ -89,7 +89,9 @@ export class Hud {
     this.weatherEl = h('span', { class: 'wlabel' }, '');
     this.mini = h('canvas', { width: 220, height: 132, class: 'minimap', title: 'Mapa (M)' });
     this.mini.addEventListener('click', () => this.onAction('map'));
-    this.prompt = h('div', { class: 'prompt hidden' });
+    this.prompt = h('div', { class: 'prompt hidden', role: 'button', title: 'Tocar para hacerlo' });
+    // el aviso también se puede tocar o pulsar (útil en celulares)
+    this.prompt.addEventListener('click', () => this.onAction(this.prompt.dataset.action || 'interact'));
     this.moneyEl = h('div', { class: 'money panel compact', title: 'Tu dinero' }, '§ 0');
     this.fps = h('div', { class: 'fps hidden' });
     this.jobEl = h('div', { class: 'p-job' }, '');
@@ -167,6 +169,7 @@ export class Hud {
       const text = typeof prompt === 'object' ? prompt.text : prompt;
       if (this.prompt.dataset.t !== action + text) {
         this.prompt.dataset.t = action + text;
+        this.prompt.dataset.action = action;
         this.prompt.innerHTML = '';
         this.prompt.append(h('span', { class: 'keycap small' }, keyLabel(settings.get('keys')[action]?.[0] || 'KeyE')), ' ', text);
       }
