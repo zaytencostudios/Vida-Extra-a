@@ -6,6 +6,7 @@ import { validateWorldName } from '@vida/shared';
 import { openSettings, openCredits } from './SettingsPanel.js';
 import { openCharacterEditor } from './CharacterEditor.js';
 import { toast } from './Toast.js';
+import { music } from '../systems/Music.js';
 
 function formatDate(ts) {
   try {
@@ -96,11 +97,22 @@ export class MainMenu {
       h('div', { class: 'menu-footer' }, h('span', {}, 'v1.0.0 · Zaytenco Studios'), h('span', {}, 'Rueda del ratón para acercar la vista'))
     );
     this.chip = accountChip(() => openAccount());
-    this.el.append(h('div', { class: 'menu-account' }, this.chip));
+    const mbtn = h('button', { class: 'icon-btn music-btn', title: 'Música: activar o silenciar (N)', onclick: () => music.toggleMute() });
+    const paint = (muted) => {
+      mbtn.innerHTML = '';
+      mbtn.append(icon(muted ? 'mute' : 'music', 20));
+      mbtn.classList.toggle('off', muted);
+    };
+    paint(music.muted);
+    this.unsubMusic?.();
+    this.unsubMusic = music.onChange(paint);
+    this.el.append(h('div', { class: 'menu-account' }, mbtn, this.chip));
     uiRoot().append(this.el);
   }
 
   hide() {
+    this.unsubMusic?.();
+    this.unsubMusic = null;
     this.chip?.destroy?.();
     this.el?.remove();
     this.el = null;

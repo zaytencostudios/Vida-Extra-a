@@ -1,6 +1,7 @@
 import { h, modal, icon } from './dom.js';
 import { settings, ACTIONS, keyLabel } from '../systems/Settings.js';
 import { input } from '../systems/Input.js';
+import { music } from '../systems/Music.js';
 
 function toggle(label, key, hint) {
   const inp = h('input', { type: 'checkbox' });
@@ -18,6 +19,31 @@ function range(label, key, min, max, step, fmt) {
     settings.set(key, v);
   });
   return h('div', { class: 'setting-row' }, h('div', { class: 'setting-label' }, label), h('div', { class: 'range' }, inp, out));
+}
+
+/** Pestaña de sonido: activar o silenciar la música y su volumen. */
+function soundTab() {
+  const inp = h('input', { type: 'checkbox' });
+  inp.checked = !settings.get('musicMuted');
+  inp.addEventListener('change', () => settings.set('musicMuted', !inp.checked));
+  const unsub = music.onChange((muted) => (inp.checked = !muted));
+  const el = h(
+    'div',
+    {},
+    h('label', { class: 'setting-row' }, h('div', {}, h('div', { class: 'setting-label' }, 'Música'), h('div', { class: 'setting-hint' }, 'Banda sonora original que cambia de día, de noche, con lluvia y en las persecuciones. Atajo: tecla N.')), h('span', { class: 'switch' }, inp, h('span', { class: 'slider' }))),
+    range('Volumen de la música', 'musicVolume', 0, 1, 0.05, (v) => `${Math.round(v * 100)} %`)
+  );
+  // dejar de escuchar cuando se cierre la ventana
+  setTimeout(() => {
+    const obs = new MutationObserver(() => {
+      if (!el.isConnected) {
+        unsub();
+        obs.disconnect();
+      }
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  }, 0);
+  return el;
 }
 
 function controlsTab() {
@@ -74,6 +100,7 @@ export function openSettings(onClose) {
           toggle('Mostrar FPS', 'showFps')
         ),
     ],
+    ['Sonido', soundTab],
     ['Gráficos', () => h('div', {}, toggle('Sombras proyectadas', 'shadows', 'Sombras de edificios, árboles y mobiliario.'), toggle('Efectos de clima', 'weatherFx', 'Lluvia, niebla, nubes y relámpagos.'))],
     ['Controles', controlsTab],
   ];

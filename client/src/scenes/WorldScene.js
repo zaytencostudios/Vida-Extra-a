@@ -14,6 +14,7 @@ import { openPhone, openRelations, openBusStops } from '../ui/PhoneUI.js';
 import { openCharacterEditor } from '../ui/CharacterEditor.js';
 import { TouchControls } from '../ui/TouchControls.js';
 import { isTouch, TOUCH_NPC_COUNT } from '../systems/Touch.js';
+import { music } from '../systems/Music.js';
 import { CLOTHING } from '../art/wardrobe.js';
 import { ownsClothing, grantClothing } from '../systems/SaveSystem.js';
 import { ACTIVITIES, FURNITURE_ACTIVITIES, PLACE_ACTIVITIES, PROP_ACTIVITIES, SHOPS, ITEMS, INTERACTIONS, MILESTONES, INVITES, STATUSES, FURNITURE_BY_ID, footprint, milestoneBlocked } from '@vida/shared';
@@ -114,6 +115,7 @@ export class WorldScene extends Phaser.Scene {
       onCharacterChanged: (ap) => this.regeneratePlayer(ap).then(() => toast('Personaje guardado', 'ok')),
     });
     this.menu.show();
+    this.unsubs.push(input.on('music', () => music.toggleMute()));
   }
 
   async regeneratePlayer(ap) {
@@ -259,7 +261,7 @@ export class WorldScene extends Phaser.Scene {
     this.doors = this.map.objects.filter((o) => o.cat === 'building' && o.door && o.type !== 'house' && o.type !== 'apartment');
     this.useProps = this.map.objects.filter((o) => o.cat === 'prop' && (PROP_ACTIVITIES[o.type] || SHOPS[o.type]));
     this.economy.update();
-    for (const a of ['interact', 'inventory', 'jobs', 'phone', 'relations', 'build', 'map', 'chat', 'pause', 'recenter', 'zoomIn', 'zoomOut', 'emoteWave', 'emoteDance', 'emoteTalk'])
+    for (const a of ['interact', 'inventory', 'jobs', 'phone', 'relations', 'music', 'build', 'map', 'chat', 'pause', 'recenter', 'zoomIn', 'zoomOut', 'emoteWave', 'emoteDance', 'emoteTalk'])
       this.unsubs.push(input.on(a, () => this.handleAction(a)));
     this.unsubs.push(settings.onChange((k) => k === 'shadows' && this.world.setLighting(this.world.tint, this.world.glow, this.world.shadowAlpha)));
     this.autosave = this.time.addEvent({ delay: 30000, loop: true, callback: () => this.saveGame() });
@@ -828,6 +830,11 @@ export class WorldScene extends Phaser.Scene {
 
   handleAction(a) {
     if (this.mode !== 'play') return;
+    if (a === 'music') {
+      const on = music.toggleMute();
+      toast(on ? 'Música activada' : 'Música silenciada', 'info', 1400);
+      return;
+    }
     if (this.dialog?.isOpen) return;
     if (this.paused && a !== 'pause') return;
     if (this.isBusy() && !['pause', 'zoomIn', 'zoomOut', 'recenter'].includes(a)) return;
@@ -914,6 +921,16 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Ambiente musical según el momento: menú, día, noche, lluvia o persecución. */
+  musicMood() {
+    if (this.mode === 'menu') return 'menu';
+    if (this.police?.wanted > 0) return 'chase';
+    const w = this.weather?.type;
+    if (w === 'lluvia' || w === 'tormenta') return 'rain';
+    const hr = this.clock.hour;
+    return hr >= 6.5 && hr < 19.5 ? 'day' : 'night';
+  }
+
   setPaused(p) {
     this.paused = p;
     input.enabled = !p;
@@ -971,6 +988,7 @@ export class WorldScene extends Phaser.Scene {
     if (!paused) this.clock.update(dt);
 
     if (this.mode === 'menu') this.updateMenuCamera(dt);
+    music.setMood(this.musicMood());
     this.camCtl.update(dt);
     this.world.update(time);
 

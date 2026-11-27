@@ -3,6 +3,7 @@ import { MINIMAP_COLORS } from '../art/groundArt.js';
 import { settings, keyLabel } from '../systems/Settings.js';
 import { WEATHER } from '../systems/Weather.js';
 import { cloud, STATUS_LABEL } from '../systems/Cloud.js';
+import { music } from '../systems/Music.js';
 
 const WEATHER_ICON = { despejado: 'sun', nublado: 'cloud', lluvia: 'rain', tormenta: 'storm', niebla: 'fog' };
 const BUILDING_COLORS = {
@@ -123,6 +124,7 @@ export class Hud {
         tool('chat', 'Chat', 'chat', 2),
         h('span', { class: 'tool-sep' }),
         tool('map', 'Mapa', 'map'),
+        (this.musicBtn = tool(music.muted ? 'mute' : 'music', 'Música: activar o silenciar', 'music')),
         tool('gear', 'Pausa y configuración', 'pause')
       ),
       h(
@@ -137,6 +139,12 @@ export class Hud {
       this.fps
     );
     uiRoot().append(this.el);
+    this.unsubMusic = music.onChange((muted) => {
+      this.musicBtn.innerHTML = '';
+      this.musicBtn.append(icon(muted ? 'mute' : 'music', 20));
+      this.musicBtn.classList.toggle('off', muted);
+    });
+    this.musicBtn.classList.toggle('off', music.muted);
   }
 
   setPortrait(textureManager, key) {
@@ -295,6 +303,7 @@ export class Hud {
   }
 
   destroy() {
+    this.unsubMusic?.();
     this.el.remove();
   }
 }

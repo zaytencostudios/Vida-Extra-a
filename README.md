@@ -103,6 +103,7 @@ npm run test:db
 | Teléfono (banco, facturas, negocios, taxi, contactos, tienda en línea) | `P` |
 | Relaciones | `H` |
 | Elegir opción en menús y diálogos | `1`–`9` |
+| Música: activar o silenciar | `N` (o el botón de la nota en la barra inferior y en el menú principal) |
 | Construir en tu terreno / panel de propiedades | `B` |
 | Girar mueble · deshacer · eliminar (en construcción) | `R` · `Ctrl+Z` · `Supr` |
 | Chat | `Enter` (avisa de que llega con el multijugador) |
@@ -263,6 +264,13 @@ Se juega mejor con el teléfono en horizontal. Para que vaya fluido, en pantalla
 - Todo se guarda con el mundo, en el navegador y en la nube.
 
 Limitación: los edificios de la ciudad (tiendas, oficinas…) siguen siendo sólo exteriores; tener interiores es parte de la Fase 6 (tiendas y trabajos).
+
+### ✅ Música
+
+- **Banda sonora original** compuesta en tiempo real con Web Audio (`client/src/systems/Music.js`): no usa archivos ni música de terceros.
+- **Cambia según el momento:** menú (soñadora), día (lo-fi relajado), noche (tranquila), lluvia (serena, sin batería) y **persecución policial** (tensa y rápida). Pasa de un ambiente a otro con un fundido al empezar el compás.
+- Acordes, bajo, batería suave, reverberación y una melodía que se genera por frases (A A B A) y se renueva cada 16 compases.
+- **Se puede quitar o bajar:** Configuración → Sonido (interruptor y volumen), tecla `N`, o el botón de la nota en la barra inferior y en el menú principal. Silenciada no consume batería: el audio se suspende. También se pausa cuando cambias de pestaña.
 
 ### ✅ Terminado (Fase 5): necesidades, estados de ánimo, inventario e interacciones
 
@@ -434,6 +442,6 @@ Las claves disponibles son `building:<tipo>`, `tree:<tipo>`, `prop:<tipo>` y `ve
   - La lógica del juego cuesta alrededor de 1 ms por fotograma (medido).
   - Los atlas de texturas están previstos para la Fase 8.
 - **Primera carga.** El arte de toda la ciudad se genera al arrancar: unos segundos, según los núcleos de la CPU. En la Fase 8 se guardará en caché en IndexedDB.
-- **Sonido.** Todavía no hay sonido ni música.
+- **Efectos de sonido.** Hay música, pero todavía no hay efectos de sonido (pasos, coches, puertas).
 - **Economía sin servidor.** El dinero, las compras y las relaciones se calculan en el navegador y se guardan con el mundo. Con cuenta, la ropa comprada en tienda se guarda en este dispositivo: el armario de la nube sólo lo escribe el servidor, y la validación de compras llega con el multijugador (Fase 2).
 - **Edificios.** Los edificios de la ciudad no tienen interiores: al trabajar o ir a la cárcel, el personaje «entra» y se muestra un panel (los interiores llegan con la Fase 6).

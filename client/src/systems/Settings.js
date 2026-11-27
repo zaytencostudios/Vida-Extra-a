@@ -13,6 +13,7 @@ export const ACTIONS = [
   { id: 'jobs', label: 'Trabajo', keys: ['KeyJ'] },
   { id: 'phone', label: 'Teléfono', keys: ['KeyP'] },
   { id: 'relations', label: 'Relaciones', keys: ['KeyH'] },
+  { id: 'music', label: 'Música (activar o silenciar)', keys: ['KeyN'] },
   { id: 'map', label: 'Mapa', keys: ['KeyM'] },
   { id: 'chat', label: 'Chat', keys: ['Enter'] },
   { id: 'pause', label: 'Menú de pausa', keys: ['Escape'] },
@@ -33,6 +34,8 @@ const DEFAULTS = {
   dayMinutes: 24,
   edgeScroll: false,
   uiScale: 1,
+  musicVolume: 0.5,
+  musicMuted: false,
 };
 
 const KEY = 've.settings.v1';
