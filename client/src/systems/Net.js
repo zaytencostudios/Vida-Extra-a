@@ -63,7 +63,7 @@ class NetService {
     this.key = key;
     this.setStatus('connecting');
     const socket = io(this.url, {
-      auth: token ? { token, name: this.playerName() } : { guestId: this.guestId(), name: this.playerName() },
+      auth: token ? { token, guestId: this.guestId(), name: this.playerName() } : { guestId: this.guestId(), name: this.playerName() },
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionDelay: 1000,
@@ -77,7 +77,7 @@ class NetService {
     // el token de Supabase caduca: renovarlo antes de cada reconexión
     socket.io.on('reconnect_attempt', async () => {
       const t = await cloud.accessToken();
-      if (t) socket.auth = { token: t, name: this.playerName() };
+      if (t) socket.auth = { token: t, guestId: this.guestId(), name: this.playerName() };
     });
     await new Promise((resolve, reject) => {
       const slow = setTimeout(() => onWait?.('Despertando el servidor… (la primera conexión puede tardar un minuto)'), 4000);
@@ -94,7 +94,11 @@ class NetService {
       };
       const onOk = () => finish();
       const onErr = (e) => {
-        const msg = { cuenta_requerida: 'Inicia sesión con tu cuenta para jugar en línea.', sesion_invalida: 'Tu sesión caducó. Vuelve a iniciar sesión.' }[e?.message];
+        const msg = {
+          cuenta_requerida: 'Inicia sesión con tu cuenta para jugar en línea.',
+          sesion_invalida: 'El servidor no reconoce tu sesión. Cierra sesión y vuelve a entrar. Si sigue igual, el servidor de Render está conectado a otro proyecto de Supabase: revisa SUPABASE_URL en Render (abre /api/info del servidor para verlo).',
+          servidor_sin_cuentas: 'El servidor no puede comprobar tu cuenta: revisa SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en Render (Environment).',
+        }[e?.message];
         if (msg) finish(new Error(msg));
         // otros errores (servidor dormido o sin red): socket.io reintenta solo
       };

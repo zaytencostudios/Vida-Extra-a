@@ -182,11 +182,13 @@ export function attachMultiplayer(ctx) {
   io.use(async (socket, next) => {
     const a = socket.handshake.auth || {};
     try {
-      if (a.token) {
+      if (a.token && ctx.store.persistent) {
         const u = await ctx.verifyToken(a.token);
+        if (u === 'config') return next(new Error('servidor_sin_cuentas'));
         if (!u) return next(new Error('sesion_invalida'));
         socket.data.user = { id: u.id, user: u.user, name: sanitizeName(a.name, u.user || 'Jugador') };
       } else if (ctx.allowGuests) {
+        // sin Supabase en el servidor (modo memoria) también entran jugadores con cuenta, como invitados
         const gid = /^[a-zA-Z0-9-]{8,40}$/.test(a.guestId || '') ? 'g-' + a.guestId : 'g-' + socket.id;
         socket.data.user = { id: gid, user: null, guest: true, name: sanitizeName(a.name, 'Invitado') };
       } else return next(new Error('cuenta_requerida'));

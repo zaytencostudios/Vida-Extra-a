@@ -157,6 +157,18 @@ describe('servidor multijugador', () => {
     expect(list.worlds.find((w) => w.id === worldId)).toMatchObject({ code, role: 'member', online: 2 });
   });
 
+  it('sin Supabase en el servidor, una sesión de cuenta entra como invitado', async () => {
+    const s = await new Promise((resolve, reject) => {
+      const c = connect(url, { auth: { token: 'token-de-otro-servidor', guestId: 'ffffffff-6666', name: 'Con cuenta' }, transports: ['websocket'], forceNew: true });
+      sockets.push(c);
+      c.once('connect', () => resolve(c));
+      c.once('connect_error', reject);
+    });
+    expect(s.connected).toBe(true);
+    const r = await call(s, 'world:create', { name: 'Prueba' });
+    expect(r.ok).toBe(true);
+  });
+
   it('respeta el máximo de jugadores', async () => {
     const c = await client('C', 'cccccccc-3333');
     const d = await client('D', 'dddddddd-4444');

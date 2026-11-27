@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { lowMemory } from '../systems/Touch.js';
 import { GROUND, CURB, SECTOR_SIZE, HALF_W, HALF_H, gridToScreen, hash2, valueNoise } from '@vida/shared';
 import { groundTile, waterEdge } from '../art/groundArt.js';
 import { buildingHeight } from '../art/buildingArt.js';
@@ -28,7 +29,8 @@ export function artFor(obj) {
   }
   if (obj.type === 'parked_car') {
     const model = PARKED_MODELS[obj.id % PARKED_MODELS.length];
-    return { key: `veh:${model}:${obj.color || 0}`, kind: 'vehicle', args: { model, color: obj.color || 0, overrideKey: `vehicle:${model}` }, frame: obj.rot === 3 ? 6 : obj.rot === 1 ? 2 : obj.rot === 2 ? 4 : 0 };
+    const color = lowMemory() ? (obj.color || 0) % 4 : obj.color || 0;
+    return { key: `veh:${model}:${color}`, kind: 'vehicle', args: { model, color, overrideKey: `vehicle:${model}` }, frame: obj.rot === 3 ? 6 : obj.rot === 1 ? 2 : obj.rot === 2 ? 4 : 0 };
   }
   const key = `prop:${obj.type}:${obj.rot || 0}:${obj.w || 1}x${obj.d || 1}:${obj.color || 0}`;
   return { key, kind: 'prop', args: { obj: { type: obj.type, rot: obj.rot || 0, w: obj.w || 1, d: obj.d || 1, color: obj.color || 0, x: 0, y: 0 }, overrideKey: `prop:${obj.type}` } };
@@ -157,9 +159,11 @@ export class WorldRenderer {
     this.lastSectorCheck = time;
     const cam = this.scene.cameras.main;
     const v = cam.worldView;
-    const marginX = 520;
-    const marginTop = 620; // edificios altos sobresalen hacia arriba
-    const marginBottom = 200;
+    // en modo ligero se cargan menos sectores alrededor de la cámara
+    const light = lowMemory();
+    const marginX = light ? 300 : 520;
+    const marginTop = light ? 440 : 620; // edificios altos sobresalen hacia arriba
+    const marginBottom = light ? 120 : 200;
     const want = new Set();
     for (let sy = -1; sy <= this.sectorsX; sy++)
       for (let sx = -1; sx <= this.sectorsX; sx++) {
@@ -170,6 +174,18 @@ export class WorldRenderer {
       }
     for (const k of want) if (!this.sectors.has(k)) this.loadSector(k);
     for (const k of [...this.sectors.keys()]) if (!want.has(k)) this.unloadSector(k);
+    // modo ligero: cada 20 s, liberar edificios generados que no están en uso
+    if (light && time - (this.lastSweep || 0) > 20000) {
+      this.lastSweep = time;
+      this.sweepBuildings();
+    }
+  }
+
+  /** Libera las texturas de edificios que no tiene cargados este mapa (se regeneran al acercarse). */
+  sweepBuildings() {
+    const used = new Set();
+    for (const e of this.objSprites.values()) if (e.obj?.cat === 'building') used.add(artFor(e.obj).key);
+    for (const key of [...artService.registry.keys()]) if (key.startsWith('bld:') && !used.has(key)) artService.release(key);
   }
 
   loadSector(key) {
@@ -182,6 +198,7 @@ export class WorldRenderer {
     if (!tm.exists(shadowKey)) tm.addCanvas(shadowKey, this.drawShadowChunk(sx, sy, r));
     const ground = this.scene.add.image(r.left, r.top, groundKey).setOrigin(0, 0).setDepth(DEPTH.GROUND).setTint(this.tint);
     const shadow = this.scene.add.image(r.left, r.top, shadowKey).setOrigin(0, 0).setDepth(DEPTH.SHADOW).setAlpha(settings.get('shadows') ? this.shadowAlpha : 0);
+    if (lowMemory()) shadow.setScale(2); // sombras a media resolución (son difusas)
     const sector = { ground, shadow, groundKey, shadowKey, pools: [] };
     this.sectors.set(key, sector);
     this.tintables.add(ground);
@@ -253,9 +270,11 @@ export class WorldRenderer {
   /** Dibuja las sombras proyectadas de todos los objetos cercanos sobre el sector. */
   drawShadowChunk(sx, sy, r) {
     const canvas = document.createElement('canvas');
-    canvas.width = r.width;
-    canvas.height = r.height;
+    const k = lowMemory() ? 0.5 : 1;
+    canvas.width = Math.ceil(r.width * k);
+    canvas.height = Math.ceil(r.height * k);
     const ctx = canvas.getContext('2d');
+    ctx.scale(k, k);
     ctx.fillStyle = 'rgb(24,26,58)';
     ctx.strokeStyle = 'rgb(24,26,58)';
     const x0 = sx * SECTOR_SIZE;
@@ -411,6 +430,15 @@ export class WorldRenderer {
     for (const l of e.lights) l.destroy();
     this.activeLarge.delete(e);
     this.objSprites.delete(id);
+    // modo ligero: liberar la textura de un edificio que lleva un rato fuera de la vista
+    if (lowMemory() && e.obj?.cat === 'building') {
+      const key = artFor(e.obj).key;
+      setTimeout(() => {
+        if (this.destroyed) return;
+        for (const other of this.objSprites.values()) if (other.obj?.cat === 'building' && artFor(other.obj).key === key) return;
+        artService.release(key);
+      }, 15000);
+    }
   }
 
   /**
@@ -488,6 +516,7 @@ export class WorldRenderer {
   }
 
   destroy() {
+    this.destroyed = true;
     for (const k of [...this.sectors.keys()]) this.unloadSector(k);
   }
 }

@@ -159,7 +159,9 @@ El juego detecta las pantallas táctiles y muestra controles propios:
 | Saludar, bailar, hablar, centrar la cámara, pantalla completa | Botones redondos junto al botón E |
 | Inventario, trabajo, construir, relaciones, teléfono, mapa, pausa | Barra inferior |
 
-Se juega mejor con el teléfono en horizontal. Para que vaya fluido, en pantallas táctiles la ciudad tiene 320 vecinos en lugar de 800 (`TOUCH_NPC_COUNT` en `client/src/systems/Touch.js`). La interfaz respeta las zonas seguras de los teléfonos con muesca.
+Se juega mejor con el teléfono en horizontal.
+
+**Modo ligero** (automático en celulares, tabletas y equipos con 4 GB de memoria o menos; se puede forzar con `?ligero=1` o desactivar con `?ligero=0`): 320 vecinos en lugar de 800, 28 aspectos de vecinos en vez de 96, menos coches y colores de coche, edificios lejanos liberados de la memoria (se regeneran al acercarse), sombras del suelo a media resolución y menos sectores cargados alrededor de la cámara. Reduce la memoria gráfica de unos 320 MB a unos 140 MB y evita que el navegador del teléfono cierre la pestaña. Ajustes en `client/src/systems/Touch.js`. La interfaz respeta las zonas seguras de los teléfonos con muesca.
 
 ---
 

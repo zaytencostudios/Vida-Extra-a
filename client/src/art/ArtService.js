@@ -4,10 +4,12 @@
  * sprite por un PNG propio mediante /assets/manifest.json (ver README).
  */
 import { ANIMS } from './characterArt.js';
+import { lowMemory } from '../systems/Touch.js';
 
 export class ArtService {
   constructor() {
-    const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    // en celulares, menos generadores a la vez (cada uno ocupa memoria)
+    const n = Math.max(1, Math.min(lowMemory() ? 2 : 4, (navigator.hardwareConcurrency || 4) - 1));
     this.workers = [];
     this.pending = new Map();
     this.nextId = 1;
@@ -101,6 +103,13 @@ export class ArtService {
 
   get(key) {
     return this.registry.get(key);
+  }
+
+  /** Libera una textura generada (se volverá a generar si hace falta). */
+  release(key) {
+    if (!this.registry.has(key) || this.inflight.has(key)) return;
+    this.registry.delete(key);
+    for (const k of [key, key + '#glow']) if (this.textures.exists(k)) this.textures.remove(k);
   }
 
   /**

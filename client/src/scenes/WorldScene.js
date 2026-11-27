@@ -73,7 +73,7 @@ export class WorldScene extends Phaser.Scene {
     this.map = this.registry.get('map');
     this.cameras.main.setBackgroundColor('#3f5d36');
     this.world = new WorldRenderer(this, this.map);
-    this.traffic = new Traffic(this, this.world);
+    this.traffic = new Traffic(this, this.world, 77, this.registry.get('trafficCars'));
     this.peds = new Pedestrians(this, this.world, this.registry.get('npcKeys'), isTouch() ? TOUCH_NPC_COUNT : NPC_COUNT, 5, this.registry.get('npcAppearances') || []);
     this.bubbles = new Bubbles(this);
     this.police = new Police(this, this.world, this.peds, { policeKeys: this.registry.get('policeKeys'), thiefKeys: this.registry.get('thiefKeys') });

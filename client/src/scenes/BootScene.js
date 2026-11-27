@@ -3,9 +3,10 @@ import { generateCity } from '@vida/shared';
 import { artService } from '../art/ArtService.js';
 import { WorldRenderer } from '../world/WorldRenderer.js';
 import { randomAppearance, policeAppearance, thiefAppearance, appearanceKey, PLAYER_ANIMS, NPC_ANIMS } from '../art/characterArt.js';
-import { vehicleKey } from '../systems/Traffic.js';
+import { vehicleKey, vehicleColor } from '../systems/Traffic.js';
 import { TrafficSim, TRAFFIC_CARS, NPC_LOOKS } from '@vida/shared';
 import { MENU_ROUTE } from './menuRoute.js';
+import { lowMemory, LOW_MEMORY_LIMITS as LOW } from '../systems/Touch.js';
 import { loadCharacter } from '../systems/SaveSystem.js';
 import { loading } from '../ui/Loading.js';
 import { cloud } from '../systems/Cloud.js';
@@ -46,24 +47,29 @@ export class BootScene extends Phaser.Scene {
     tmpWorld.map = map;
     // Con la ciudad grande, los edificios lejanos se generan al acercarse (WorldRenderer.retainObject).
     // Al arrancar sólo se preparan los cercanos al punto de aparición, a la partida guardada y al recorrido del menú.
-    const hot = [[map.spawn.x, map.spawn.y], ...MENU_ROUTE];
-    const near = (o) => hot.some(([x, y]) => Math.abs(o.x + o.w / 2 - x) < 34 && Math.abs(o.y + o.d / 2 - y) < 34);
+    // En modo ligero (celulares) se prepara menos de antemano: el resto se genera al acercarse
+    const light = lowMemory();
+    const hot = light ? [[map.spawn.x, map.spawn.y], MENU_ROUTE[0]] : [[map.spawn.x, map.spawn.y], ...MENU_ROUTE];
+    const radius = light ? LOW.preloadRadius : 34;
+    const near = (o) => hot.some(([x, y]) => Math.abs(o.x + o.w / 2 - x) < radius && Math.abs(o.y + o.d / 2 - y) < radius);
     const tmpJobs = WorldRenderer.prototype.artJobs.call(tmpWorld);
     const keep = new Set(map.objects.filter((o) => o.cat === 'building' && near(o)).map((o) => 'bld:' + o.id));
     const jobs = tmpJobs.filter((j) => j.kind !== 'building' || keep.has(j.key));
-    const sim = new TrafficSim(77, TRAFFIC_CARS);
+    const cars = light ? LOW.trafficCars : TRAFFIC_CARS;
+    this.registry.set('trafficCars', cars);
+    const sim = new TrafficSim(77, cars);
     const seen = new Set(jobs.map((j) => j.key));
     for (const car of sim.cars) {
       const key = vehicleKey(car);
       if (!seen.has(key)) {
         seen.add(key);
-        jobs.push({ key, kind: 'vehicle', args: { model: car.model, color: car.color, overrideKey: `vehicle:${car.model}` } });
+        jobs.push({ key, kind: 'vehicle', args: { model: car.model, color: vehicleColor(car.color), overrideKey: `vehicle:${car.model}` } });
       }
     }
     const npcKeys = [];
     const npcAps = [];
     const usedNames = new Set();
-    for (let i = 0, seed = 1; i < NPC_LOOKS; i++, seed++) {
+    for (let i = 0, seed = 1; i < (light ? LOW.npcLooks : NPC_LOOKS); i++, seed++) {
       let ap = randomAppearance(seed);
       // nombres únicos para que cada vecino sea reconocible
       while (usedNames.has(ap.firstName + ap.lastName)) ap = randomAppearance(++seed);
@@ -75,7 +81,7 @@ export class BootScene extends Phaser.Scene {
     }
     // Policías y ladrones: aspectos propios y animación de correr (persecuciones)
     const CHASE_ANIMS = [...NPC_ANIMS, 'run'];
-    for (const [kind, make, n] of [['police', policeAppearance, 8], ['thief', thiefAppearance, 6]]) {
+    for (const [kind, make, n] of [['police', policeAppearance, light ? LOW.police : 8], ['thief', thiefAppearance, light ? LOW.thieves : 6]]) {
       const keys = [];
       const aps = [];
       for (let i = 0; i < n; i++) {

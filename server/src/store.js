@@ -99,6 +99,7 @@ export class MemoryStore {
 
 export class SupabaseStore {
   constructor(url, serviceKey) {
+    this.host = url.replace(/^https?:\/\//, '');
     this.db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
     this.persistent = true;
   }

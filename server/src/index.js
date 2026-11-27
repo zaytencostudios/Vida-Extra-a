@@ -67,6 +67,8 @@ export function createGameServer(opts = {}) {
       multiplayer: true,
       persistent: store.persistent,
       guests: allowGuests,
+      // a qué proyecto de Supabase está conectado (para comprobar la configuración; no es secreto)
+      supabase: store.persistent ? store.host : null,
     })
   );
 
@@ -84,10 +86,26 @@ export function createGameServer(opts = {}) {
   });
 
   // verificación de la sesión de Supabase (el cliente envía su token de acceso)
+  // devuelve el usuario, null (sesión no válida) o 'config' (el servidor no llega a Supabase)
   const verifyToken = async (token) => {
     if (!(store instanceof SupabaseStore)) return null;
-    const { data, error } = await store.db.auth.getUser(token);
-    if (error || !data?.user) return null;
+    let res;
+    try {
+      res = await store.db.auth.getUser(token);
+    } catch (e) {
+      console.error('[cuentas] no se pudo contactar con Supabase:', e.message);
+      return 'config';
+    }
+    const { data, error } = res;
+    if (error) {
+      // 401/403: token caducado o de otro proyecto; sin estado: fallo de red o URL mal configurada
+      if (!error.status || error.status >= 500 || /fetch|network|ENOTFOUND|invalid api key|api key/i.test(error.message)) {
+        console.error('[cuentas] error al verificar la sesión:', error.status, error.message);
+        return 'config';
+      }
+      return null;
+    }
+    if (!data?.user) return null;
     return { id: data.user.id, user: (await store.username(data.user.id)) || data.user.email?.split('@')[0] || 'jugador' };
   };
 

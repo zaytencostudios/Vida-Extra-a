@@ -1,10 +1,16 @@
 import Phaser from 'phaser';
+import { lowMemory } from './Touch.js';
 import { TrafficSim, gridToScreen, dirFromVector, TRAFFIC_CARS } from '@vida/shared';
 import { artService } from '../art/ArtService.js';
 import { DEPTH } from '../world/WorldRenderer.js';
 
+/** Color de carrocería usado (en modo ligero, 4 colores en vez de 8: menos texturas). */
+export function vehicleColor(c) {
+  return lowMemory() ? (c || 0) % 4 : c || 0;
+}
+
 export function vehicleKey(car) {
-  return `veh:${car.model}:${car.color}`;
+  return `veh:${car.model}:${vehicleColor(car.color)}`;
 }
 
 /** Representación gráfica de la simulación de tráfico compartida. */
