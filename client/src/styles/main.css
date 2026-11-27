@@ -2732,3 +2732,106 @@ body.touch .chat.open {
 .danger-text {
   color: var(--danger);
 }
+
+/* ───────────── Minijuegos de los trabajos ───────────── */
+.mg-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.mg-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+}
+.mg-dots i.cur {
+  background: var(--accent, #ffb35c);
+}
+.mg-dots i.ok {
+  background: #7bd88f;
+}
+.mg-dots i.ko {
+  background: var(--danger);
+}
+.mg-time {
+  margin-bottom: 10px;
+}
+.mg-code .choice-label {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 14px;
+}
+.mg-recipe,
+.mg-slots,
+.mg-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin: 8px 0;
+}
+.mg-slot {
+  min-width: 70px;
+  padding: 6px 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 13px;
+}
+.mg-slot.full {
+  border-style: solid;
+  background: rgba(255, 255, 255, 0.08);
+}
+.mg-pool.locked {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.mg-pool .btn.right {
+  border-color: #7bd88f;
+  background: rgba(123, 216, 143, 0.25);
+}
+.mg-pool .btn.wrong {
+  border-color: var(--danger);
+  background: rgba(255, 107, 107, 0.25);
+}
+.mg-track {
+  position: relative;
+  height: 46px;
+  margin: 18px 4px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #5a3a22, #a86a2c 50%, #5a3a22);
+  overflow: hidden;
+}
+.mg-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(158, 240, 168, 0.55);
+  box-shadow: 0 0 0 2px #9ef0a8 inset;
+}
+.mg-needle {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  margin-left: -2px;
+  background: #fff;
+  box-shadow: 0 0 6px #fff;
+}
+.mg-track.ok {
+  outline: 3px solid #7bd88f;
+}
+.mg-track.ko {
+  outline: 3px solid var(--danger);
+}
+.mg-stop {
+  min-width: 160px;
+  min-height: 48px;
+  font-size: 18px;
+}
+.center {
+  text-align: center;
+}
+.wo-task {
+  margin-top: 4px;
+}

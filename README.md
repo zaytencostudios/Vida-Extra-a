@@ -311,6 +311,24 @@ Limitación: los edificios de la ciudad (tiendas, oficinas…) siguen siendo só
 - **Exámenes de trabajo:** los empleos legales piden aprobar un examen de **5 preguntas** sobre el oficio (hay que acertar **4**). Se hace desde la bolsa de trabajo (`J`) o pidiendo trabajo en el mostrador del lugar. Si suspendes, puedes repetirlo al día siguiente. Los cajeros y empleados de banco tienen además una cuenta de cambio.
 - Código: `shared/src/interiors.js` (planos de los interiores, con pruebas de que nada se solapa y todo es accesible), `shared/src/exams.js` (preguntas), `client/src/scenes/InteriorScene.js` y `openExam` en `client/src/ui/CareerUI.js`.
 
+### ✅ Minijuegos de los trabajos
+
+- Durante el turno aparece el botón **⭐ Tarea** (una al empezar y otra cada 2 horas, hasta 3 por turno). Cada tarea es un minijuego de unos segundos por ronda; cuanto mejor lo hagas, más **dinero extra** (hasta 1,5 horas de sueldo por tarea). Mientras juegas, el reloj va a velocidad normal.
+- Un minijuego por trabajo:
+  - **Barista**: preparar pedidos (ingredientes en orden).
+  - **Panadero**: hornear en su punto (parar la aguja en la zona dorada).
+  - **Cajero**: dar el cambio.
+  - **Dependiente**: colocar cada prenda en su sección.
+  - **Cocinero**: memorizar la receta y repetirla.
+  - **Programador**: encontrar la línea con el bug.
+  - **Empleado de banco**: contar billetes.
+  - **Profesor**: corregir exámenes.
+  - **Médico**: elegir el tratamiento.
+  - **Policía**: identificar al sospechoso.
+  - **Ladrón**: forzar la caja fuerte antes de cada asalto (el botín va de ×0,6 a ×1,3).
+- Se juega con el ratón, el dedo o el teclado (números `1`–`4`, `Espacio`). Con más nivel en el trabajo, algunos son más difíciles.
+- Código: `shared/src/minigames.js` (rondas y pagos, con pruebas en `tests/minigames.test.js`) y `client/src/ui/Minigames.js`.
+
 ### ✅ Cárcel, fianzas y familias
 
 - **Cárcel de Villa Aurora:** al ser arrestado entras en ella (junto a la comisaría) y empiezas en tu celda. Hay celdas con camas e inodoros, comedor, patio, **presos con uniforme naranja** con los que puedes hablar y **guardias**. Puedes caminar por dentro, pero la puerta está cerrada hasta que cumplas la condena o pagues la fianza. En la cárcel no puedes usar el móvil, el mapa ni el modo construcción.

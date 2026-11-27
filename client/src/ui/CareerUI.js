@@ -162,9 +162,11 @@ export function openJobs(scene) {
 
 /** Panel mientras el jugador trabaja dentro del edificio (el tiempo pasa rápido). */
 export class WorkOverlay {
-  constructor({ place, title, from, end, onLeave }) {
+  constructor({ place, title, from, end, onLeave, task, onTask }) {
     this.from = from;
     this.end = end;
+    this.taskBtn = h('button', { class: 'btn primary wo-task', onclick: onTask, style: { display: 'none' } }, '');
+    this.taskName = task;
     this.bar = h('i');
     this.info = h('div', { class: 'muted' });
     this.payEl = h('b', { class: 'price-tag small' }, '§ 0');
@@ -174,13 +176,18 @@ export class WorkOverlay {
       h('div', { class: 'wo-head' }, icon('briefcase', 22), h('div', {}, h('div', { class: 'wo-title' }, `Trabajando en ${place}`), h('div', { class: 'muted' }, title))),
       h('div', { class: 'bar' }, this.bar),
       h('div', { class: 'wo-row' }, this.info, this.payEl),
+      this.taskBtn,
       h('button', { class: 'btn ghost', onclick: onLeave }, 'Salir antes')
     );
     uiRoot().append(this.el);
   }
 
-  update({ hour, worked, pay }) {
+  update({ hour, worked, pay, tasks = 0, bonus = 0 }) {
     const total = this.end - this.from;
+    this.taskBtn.style.display = tasks > 0 && this.taskName ? '' : 'none';
+    const label = `⭐ Tarea: ${this.taskName}${tasks > 1 ? ` (${tasks})` : ''}`;
+    if (this.taskBtn.textContent !== label) this.taskBtn.textContent = label;
+    pay += bonus;
     this.bar.style.width = Math.min(100, (worked / total) * 100) + '%';
     this.info.textContent = `${fmtHour(hour)} · termina a las ${fmtHour(this.end)}`;
     this.payEl.textContent = money(pay);

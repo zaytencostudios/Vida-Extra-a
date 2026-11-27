@@ -1,4 +1,9 @@
 import {
+  MINIGAMES,
+  makeMinigame,
+  minigameBonus,
+  tasksAvailable,
+  lockpickMultiplier,
   JOBS,
   ROBBERY_TARGETS,
   normalizeCareer,
@@ -25,6 +30,7 @@ import {
 import { input } from './Input.js';
 import { toast } from '../ui/Toast.js';
 import { WorkOverlay, JailOverlay } from '../ui/CareerUI.js';
+import { openMinigame } from '../ui/Minigames.js';
 
 /** Minutos de juego por segundo real mientras trabajas o cumples condena. */
 const WORK_RATE = 40;
@@ -147,13 +153,56 @@ export class Careers {
     p.hidden = true;
     input.enabled = false;
     s.clock.speedOverride = WORK_RATE;
-    this.shift = { b, day: s.clock.day, from: Math.max(s.clock.hour, J.start), end: J.end, startAbs: s.clock.abs };
+    this.shift = { b, day: s.clock.day, from: Math.max(s.clock.hour, J.start), end: J.end, startAbs: s.clock.abs, tasks: 0, bonus: 0 };
     this.overlay = new WorkOverlay({
       place: b.name,
       title: this.title(),
       from: this.shift.from,
       end: J.end,
       onLeave: () => this.endShift(false),
+      task: MINIGAMES[J.id]?.title,
+      onTask: () => this.openTask(),
+    });
+    toast(`Durante el turno aparecerán tareas (⭐ ${MINIGAMES[J.id]?.title || ''}): hazlas bien para ganar un extra`, 'info', 4200);
+  }
+
+  workedHours() {
+    const sh = this.shift;
+    return sh ? Math.max(0, Math.min(sh.end - sh.from, (this.scene.clock.abs - sh.startAbs) / 60)) : 0;
+  }
+
+  /** Minijuego del trabajo: el reloj va a velocidad normal mientras juegas. */
+  openTask() {
+    const s = this.scene;
+    const sh = this.shift;
+    if (!sh || sh.playing || tasksAvailable(this.workedHours(), sh.tasks) <= 0) return;
+    const job = this.career.job;
+    const level = this.career.level;
+    const G = MINIGAMES[job];
+    sh.playing = true;
+    s.clock.speedOverride = null;
+    openMinigame({
+      title: G.title,
+      help: G.help,
+      rounds: makeMinigame(job, Math.floor(Math.random() * 1e9), level),
+      result: (score) => {
+        const bonus = minigameBonus(job, level, score);
+        return bonus ? `Ganas un extra de § ${bonus.toLocaleString('es')}.` : 'Esta vez no hay extra. ¡La próxima saldrá mejor!';
+      },
+      onDone: (score) => {
+        sh.playing = false;
+        if (this.shift === sh) s.clock.speedOverride = WORK_RATE;
+        if (score === null) return;
+        sh.tasks++;
+        const bonus = minigameBonus(job, level, score);
+        if (bonus) {
+          sh.bonus += bonus;
+          this.career.earned = (this.career.earned || 0) + bonus;
+          s.setMoney(s.money + bonus);
+          toast(`Extra por la tarea: § ${bonus.toLocaleString('es')}`, 'ok', 2600);
+        }
+        s.saveGame();
+      },
     });
   }
 
@@ -162,7 +211,7 @@ export class Careers {
     const sh = this.shift;
     // horas trabajadas según el tiempo propio (en línea el reloj compartido no se acelera)
     const worked = Math.max(0, Math.min(sh.end - sh.from, (s.clock.abs - sh.startAbs) / 60));
-    this.overlay.update({ hour: sh.from + worked, worked, pay: shiftPay(this.career.job, this.career.level, worked, false) });
+    this.overlay.update({ hour: sh.from + worked, worked, pay: shiftPay(this.career.job, this.career.level, worked, false), bonus: sh.bonus, tasks: sh.playing ? 0 : tasksAvailable(worked, sh.tasks) });
     if (sh.from + worked >= sh.end - 1e-6) this.endShift(true);
   }
 
@@ -185,7 +234,8 @@ export class Careers {
     this.showPlayerAt(sh.b.door);
     s.setMoney(s.money + r.pay);
     const moodTxt = extra ? ` (${extra > 0 ? '+' : '−'}§ ${Math.abs(extra)} por tu ánimo)` : '';
-    toast((completed ? `Turno terminado: cobraste § ${r.pay.toLocaleString('es')}` : `Saliste antes: cobraste § ${r.pay.toLocaleString('es')}`) + moodTxt, 'ok', 3800);
+    const taskTxt = sh.bonus ? ` · extras por tareas: § ${sh.bonus.toLocaleString('es')}` : '';
+    toast((completed ? `Turno terminado: cobraste § ${r.pay.toLocaleString('es')}` : `Saliste antes: cobraste § ${r.pay.toLocaleString('es')}`) + moodTxt + taskTxt, 'ok', 4200);
     if (r.promoted) setTimeout(() => toast(`¡Ascenso! Ahora eres ${this.title().toLowerCase()}`, 'ok', 4500), 600);
     s.saveGame();
   }
@@ -207,10 +257,29 @@ export class Careers {
     const why = robberyBlocked(b, this.career, this.crime, s.clock.day);
     if (why) return toast(why, 'warn', 3200);
     const T = ROBBERY_TARGETS[b.type];
+    if (this.robbery || this.lockpicking) return;
+    // primero hay que forzar la caja: cuanto mejor, más botín
+    this.lockpicking = true;
+    const G = MINIGAMES.ladron;
+    openMinigame({
+      title: G.title,
+      help: G.help,
+      rounds: makeMinigame('ladron', Math.floor(Math.random() * 1e9), this.career.level),
+      result: (score) => `Botín ×${lockpickMultiplier(score).toFixed(1)}. ¡Ahora vacía la caja sin alejarte!`,
+      onDone: (score) => {
+        this.lockpicking = false;
+        if (score === null) return toast('Te echaste atrás', 'info');
+        this.beginRobbery(b, T, lockpickMultiplier(score));
+      },
+    });
+  }
+
+  beginRobbery(b, T, mult) {
+    const s = this.scene;
     s.player.stop();
     s.player.standUp();
     s.player.setEmoteOff();
-    this.robbery = { b, t: 0, dur: robberySeconds(b.type, this.career.level) };
+    this.robbery = { b, t: 0, dur: robberySeconds(b.type, this.career.level), mult };
     if (T.alarmStars) {
       s.police.setWanted(Math.max(s.police.wanted, T.alarmStars), s.player);
       toast('¡Saltó la alarma! La policía viene en camino', 'warn', 3000);
@@ -233,7 +302,7 @@ export class Careers {
     this.robbery = null;
     s.hud.setProgress(null);
     const T = ROBBERY_TARGETS[rb.b.type];
-    const loot = robberyLoot(rb.b.type, this.career.level, Math.random());
+    const loot = Math.round(robberyLoot(rb.b.type, this.career.level, Math.random()) * (rb.mult || 1));
     s.setMoney(s.money + loot);
     this.crime.cooldowns[rb.b.id] = s.clock.day + T.cooldownDays;
     this.crime.heists = (this.crime.heists || 0) + 1;
