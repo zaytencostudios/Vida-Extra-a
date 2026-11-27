@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 
+// Marca de compilación: dónde se compiló (GitHub Pages, Render o local) y con qué versión del código
+const BUILD = `${process.env.GITHUB_ACTIONS ? 'gh' : process.env.RENDER ? 'render' : 'local'}-${(process.env.GITHUB_SHA || process.env.RENDER_GIT_COMMIT || 'dev').slice(0, 7)}`;
+
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(BUILD) },
   // variables VITE_* desde el .env de la raíz del proyecto
   envDir: fileURLToPath(new URL('..', import.meta.url)),
   resolve: {

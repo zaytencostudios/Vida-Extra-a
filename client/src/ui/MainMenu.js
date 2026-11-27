@@ -102,7 +102,7 @@ export class MainMenu {
           item('star', 'Créditos', null, () => openCredits())
         )
       ),
-      h('div', { class: 'menu-footer' }, h('span', {}, 'v1.0.0 · Zaytenco Studios'), h('span', {}, 'Rueda del ratón para acercar la vista'))
+      h('div', { class: 'menu-footer' }, h('span', {}, `v1.0.0 · Zaytenco Studios · ${typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev'}`), h('span', {}, 'Rueda del ratón para acercar la vista'))
     );
     this.chip = accountChip(() => openAccount());
     const mbtn = h('button', { class: 'icon-btn music-btn', title: 'Música: activar o silenciar (N)', onclick: () => music.toggleMute() });

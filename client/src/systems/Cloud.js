@@ -20,7 +20,8 @@ function authErrorMessage(e) {
   const msg = baseAuthError(e);
   if (!msg.startsWith('No hay conexión')) return msg;
   const ok = /\.supabase\.co$/i.test(ACCOUNTS_HOST);
-  return `${msg} Servidor: ${ACCOUNTS_HOST || '(vacío)'}.${ok ? ' Si tu Internet funciona, comprueba que el proyecto de Supabase esté activo.' : ' Esa dirección no parece de Supabase: revisa VITE_SUPABASE_URL (debe ser https://tu-proyecto.supabase.co).'}`;
+  const build = typeof __BUILD__ !== 'undefined' ? __BUILD__ : 'dev';
+  return `${msg} Servidor: ${ACCOUNTS_HOST || '(vacío)'} · versión ${build}.${ok ? ' Si tu Internet funciona, comprueba que el proyecto de Supabase esté activo.' : ' Esa dirección no parece de Supabase: revisa VITE_SUPABASE_URL (debe ser https://tu-proyecto.supabase.co).'}`;
 }
 
 export const STATUS_LABEL = {
