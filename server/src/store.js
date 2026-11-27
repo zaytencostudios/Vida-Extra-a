@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
+import { normalizeSupabaseUrl } from '@vida/shared';
 
 /**
  * Almacenamiento de los mundos en línea.
@@ -180,7 +181,7 @@ export class SupabaseStore {
 }
 
 export function createStore() {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL);
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   return url && key ? new SupabaseStore(url, key) : new MemoryStore();
 }

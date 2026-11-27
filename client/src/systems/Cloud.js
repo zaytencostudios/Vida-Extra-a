@@ -1,4 +1,4 @@
-import { validateEmail, validatePassword, validateUsername, authErrorMessage } from '@vida/shared';
+import { validateEmail, validatePassword, validateUsername, authErrorMessage as baseAuthError, normalizeSupabaseUrl } from '@vida/shared';
 import { store, setScope, clearScope, onSavesChanged } from './SaveSystem.js';
 import { Sync } from './Sync.js';
 
@@ -10,8 +10,18 @@ import { Sync } from './Sync.js';
  * de datos. Si no están configuradas, el juego funciona en modo invitado.
  */
 
-const URL = import.meta.env?.VITE_SUPABASE_URL || '';
-const ANON = import.meta.env?.VITE_SUPABASE_ANON_KEY || '';
+const URL = normalizeSupabaseUrl(import.meta.env?.VITE_SUPABASE_URL);
+const ANON = String(import.meta.env?.VITE_SUPABASE_ANON_KEY || '').trim().replace(/^["']|["']$/g, '');
+/** Servidor de cuentas en uso (se muestra al fallar la conexión para poder comprobarlo). */
+export const ACCOUNTS_HOST = URL ? URL.replace(/^https?:\/\//, '') : '';
+
+/** Mensaje de error para el jugador; si no hay conexión, indica a qué servidor se intentó llegar. */
+function authErrorMessage(e) {
+  const msg = baseAuthError(e);
+  if (!msg.startsWith('No hay conexión')) return msg;
+  const ok = /\.supabase\.co$/i.test(ACCOUNTS_HOST);
+  return `${msg} Servidor: ${ACCOUNTS_HOST || '(vacío)'}.${ok ? ' Si tu Internet funciona, comprueba que el proyecto de Supabase esté activo.' : ' Esa dirección no parece de Supabase: revisa VITE_SUPABASE_URL (debe ser https://tu-proyecto.supabase.co).'}`;
+}
 
 export const STATUS_LABEL = {
   disabled: 'Cuentas no configuradas',

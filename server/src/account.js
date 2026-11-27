@@ -1,12 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
+import { normalizeSupabaseUrl } from '@vida/shared';
 
 /**
  * Rutas de cuenta que necesitan la clave de servicio de Supabase (nunca se
  * envía al navegador). Por ahora: eliminar la cuenta propia.
  */
 export function accountRoutes(app) {
-  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = normalizeSupabaseUrl(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL);
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   const admin = url && serviceKey ? createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 
   // Límite sencillo: 5 peticiones por minuto por IP

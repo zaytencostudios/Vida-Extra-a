@@ -46,3 +46,26 @@ export function authErrorMessage(err) {
   if (m.includes('jwt') || m.includes('session')) return 'Tu sesión ha caducado. Vuelve a iniciar sesión.';
   return 'Algo salió mal. Inténtalo de nuevo en unos segundos.';
 }
+
+/**
+ * Corrige errores típicos al copiar la URL del proyecto de Supabase:
+ * la dirección del panel (supabase.com/dashboard/project/REF), sin https://,
+ * con espacios, comillas o rutas de la API al final. Devuelve '' si no se puede.
+ */
+export function normalizeSupabaseUrl(raw) {
+  let u = String(raw || '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .trim();
+  if (!u) return '';
+  const dash = u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]{10,40})/i);
+  if (dash) return `https://${dash[1].toLowerCase()}.supabase.co`;
+  if (/^[a-z0-9]{15,40}$/i.test(u)) return `https://${u.toLowerCase()}.supabase.co`; // sólo el identificador
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try {
+    const url = new URL(u);
+    return `${url.protocol}//${url.host}`; // sin /rest/v1, /auth/v1 ni barras finales
+  } catch {
+    return '';
+  }
+}

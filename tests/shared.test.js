@@ -148,3 +148,16 @@ describe('tráfico', () => {
     expect(moved).toBeGreaterThan(sim.cars.length * 0.7);
   });
 });
+
+import { normalizeSupabaseUrl } from '../shared/src/accounts.js';
+describe('URL de Supabase', () => {
+  it('corrige los errores típicos al copiarla', () => {
+    expect(normalizeSupabaseUrl('https://abcdefghijklmnop.supabase.co')).toBe('https://abcdefghijklmnop.supabase.co');
+    expect(normalizeSupabaseUrl(' https://abcdefghijklmnop.supabase.co/rest/v1/ ')).toBe('https://abcdefghijklmnop.supabase.co');
+    expect(normalizeSupabaseUrl('abcdefghijklmnop.supabase.co')).toBe('https://abcdefghijklmnop.supabase.co');
+    expect(normalizeSupabaseUrl('https://supabase.com/dashboard/project/abcdefghijklmnop/settings/api')).toBe('https://abcdefghijklmnop.supabase.co');
+    expect(normalizeSupabaseUrl('abcdefghijklmnopqrst')).toBe('https://abcdefghijklmnopqrst.supabase.co');
+    expect(normalizeSupabaseUrl('"https://abcdefghijklmnop.supabase.co"')).toBe('https://abcdefghijklmnop.supabase.co');
+    expect(normalizeSupabaseUrl('')).toBe('');
+  });
+});
