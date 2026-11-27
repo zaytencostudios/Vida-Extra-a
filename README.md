@@ -8,6 +8,14 @@ Simulación de vida multijugador para navegador, con pixel art isométrico 2.5D 
 
 ---
 
+## Jugar en línea
+
+El juego se publica solo en **GitHub Pages** cada vez que se sube código a `main` (archivo `.github/workflows/pages.yml`): compila el cliente, pasa las pruebas y lo publica en `https://zaytencostudios.github.io/Vida-Extra-a/`.
+
+Para activarlo (una sola vez): en el repositorio, **Settings → Pages → Build and deployment → Source: «GitHub Actions»**.
+
+En GitHub Pages se juega en solitario con guardado en el navegador. Para las cuentas en la nube, añade `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en **Settings → Secrets and variables → Actions → Variables** (la clave *anon* es pública por diseño; nunca pongas ahí la *service_role*). El multijugador necesita un servidor (Render).
+
 ## Ejecutar en Linux
 
 ### Requisitos
