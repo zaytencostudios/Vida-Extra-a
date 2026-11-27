@@ -309,6 +309,70 @@ function furniturePrims(id, color) {
       for (const a of [0, 2.1, 4.2]) prims.push(P.capsule([Math.cos(a) * 5, Math.sin(a) * 5, 0], [0, 0, 12], 0.8, [50, 50, 54]));
       prims.push(P.ellipsoid([0, 0, 14], [8, 8, 6], (h) => (h.z > 17 ? [40, 40, 44] : [70, 70, 76])));
       break;
+    // ───── negocios ─────
+    case 'shelf':
+      box([-14, -10, 0], [14, 8, 36], (h) => {
+        if (h.face !== 3) return h.face === 5 ? [200, 204, 210] : [150, 156, 164];
+        if (h.z % 9 < 1.4) return [120, 126, 134];
+        const row = Math.floor(h.z / 9);
+        const item = Math.floor((h.x + 14) / 4);
+        return hex(['#e74c3c', '#f1c40f', '#3498db', '#2ecc71', '#e67e22', '#9b59b6', '#ecf0f1'][(item * 3 + row * 5) % 7]);
+      });
+      break;
+    case 'register':
+      box([-16, -12, 0], [16, 10, 12], (h) => (h.face === 3 ? [70, 76, 92] : [52, 56, 68]));
+      box([-16, -12, 12], [16, 11, 13.5], [236, 232, 222]);
+      box([-8, -6, 13.5], [6, 4, 18], [60, 62, 70]);
+      box([-6, -8, 18], [4, -6, 26], (h) => (h.face === 3 ? { c: [40, 90, 60], e: [90, 230, 140] } : [40, 40, 46]));
+      break;
+    case 'treadmill':
+      box([-12, -28, 0], [12, 26, 5], [50, 52, 58]);
+      box([-10, -24, 5], [10, 24, 6], [30, 30, 34]);
+      for (const x of [-11, 11]) prims.push(P.capsule([x, -24, 5], [x, -26, 30], 1, METAL));
+      box([-12, -30, 28], [12, -24, 32], (h) => (h.face === 3 ? { c: [40, 60, 90], e: [90, 150, 230] } : [60, 62, 70]));
+      break;
+    case 'cinema_seat':
+      for (const cx of [-15, 15]) {
+        const f = fab || hex('#9b2335');
+        box([cx - 12, -10, 0], [cx + 12, 10, 7], scale(f, 0.85));
+        box([cx - 11, -6, 7], [cx + 11, 10, 9], top(f));
+        box([cx - 12, -12, 0], [cx + 12, -6, 20], top(f));
+      }
+      break;
+    case 'hospital_bed':
+      box([-13, -29, 0], [13, 29, 3], METAL);
+      for (const [x, y] of [[-12, -27], [12, -27], [-12, 27], [12, 27]]) box([x - 1, y - 1, 0], [x + 1, y + 1, 10], METAL);
+      box([-12, -28, 10], [12, 28, 13], WHITE);
+      box([-12, -12, 13], [12, 28, 14], (h) => (h.face === 5 ? hex('#8fc1e3') : hex('#6fa3c8')));
+      prims.push(P.ellipsoid([0, -21, 15], [8, 4, 2.4], WHITE));
+      box([-13, -30, 0], [13, -28, 20], METAL);
+      break;
+    case 'rack':
+      for (const x of [-27, 27]) prims.push(P.capsule([x, 0, 0], [x, 0, 30], 1, METAL));
+      prims.push(P.capsule([-27, 0, 30], [27, 0, 30], 0.9, METAL));
+      for (let i = 0; i < 7; i++) {
+        const x = -22 + i * 7.3;
+        box([x - 2.8, -6, 12], [x + 2.8, 6, 29], top(hex(['#e74c3c', '#2e86c1', '#f4d03f', '#27ae60', '#2c3e50', '#e58fb0', '#f7f1e3'][i])));
+      }
+      break;
+    case 'school_desk':
+      box([-12, -10, 11], [12, 4, 13], top(WOOD));
+      for (const x of [-10, 10]) box([x - 1, -9, 0], [x + 1, -7, 11], METAL);
+      box([-8, 6, 6], [8, 13, 7.5], top(hex('#2e86c1')));
+      box([-8, 12, 6], [8, 14, 16], top(hex('#2e86c1')));
+      for (const x of [-7, 7]) box([x - 0.8, 8, 0], [x + 0.8, 10, 6], METAL);
+      break;
+    case 'cinema_screen':
+      box([-62, -6, 0], [62, 2, 4], [40, 40, 46]);
+      box([-60, -4, 6], [60, 0, 52], (h) => (h.face === 3 ? { c: [210, 225, 245], e: [170, 200, 255] } : [30, 30, 36]));
+      break;
+    case 'atm':
+      box([-10, -10, 0], [10, 8, 34], (h) => {
+        if (h.face === 3 && h.z > 20 && h.z < 29 && Math.abs(h.x) < 7) return { c: [40, 90, 140], e: [90, 170, 255] };
+        if (h.face === 3 && h.z > 13 && h.z < 18 && Math.abs(h.x) < 6) return [40, 40, 46];
+        return h.face === 5 ? [60, 70, 90] : [44, 62, 80];
+      });
+      break;
     default:
       box([-10, -10, 0], [10, 10, 10], [200, 0, 200]);
   }

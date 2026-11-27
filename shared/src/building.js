@@ -72,6 +72,16 @@ export const FURNITURE = [
   { id: 'lounger', name: 'Camastro', cat: 'jardín', w: 1, d: 2, price: 210, seat: true },
   { id: 'grill', name: 'Asador', cat: 'jardín', w: 1, d: 1, price: 340 },
   { id: 'flowerpot', name: 'Maceta con flores', cat: 'jardín', w: 1, d: 1, price: 45 },
+  // Negocios (interiores de los edificios de la ciudad; no aparecen en el modo construcción)
+  { id: 'shelf', name: 'Estantería de tienda', cat: 'negocio', w: 1, d: 1, price: 300 },
+  { id: 'register', name: 'Caja registradora', cat: 'negocio', w: 1, d: 1, price: 500 },
+  { id: 'treadmill', name: 'Caminadora', cat: 'negocio', w: 1, d: 2, price: 1500 },
+  { id: 'cinema_seat', name: 'Butacas de cine', cat: 'negocio', w: 2, d: 1, price: 400, seat: true },
+  { id: 'hospital_bed', name: 'Camilla', cat: 'negocio', w: 1, d: 2, price: 900 },
+  { id: 'rack', name: 'Perchero con ropa', cat: 'negocio', w: 2, d: 1, price: 350 },
+  { id: 'school_desk', name: 'Pupitre', cat: 'negocio', w: 1, d: 1, price: 150 },
+  { id: 'cinema_screen', name: 'Pantalla de cine', cat: 'negocio', w: 4, d: 1, price: 3000, light: 'tv' },
+  { id: 'atm', name: 'Cajero automático', cat: 'negocio', w: 1, d: 1, price: 2000, light: 'tv' },
 ];
 
 export const FURNITURE_BY_ID = Object.fromEntries(FURNITURE.map((f) => [f.id, f]));

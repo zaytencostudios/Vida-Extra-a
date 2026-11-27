@@ -1,6 +1,6 @@
 import { h, icon, modal, uiRoot } from './dom.js';
 import { toast } from './Toast.js';
-import { JOBS, JOB_IDS, ROBBERY_TARGETS, BUILDING_DEFS, levelTitle, jobTitle, nextLevelAt, canTakeJob, fmtHour, sentenceHours, bailFor } from '@vida/shared';
+import { JOBS, JOB_IDS, ROBBERY_TARGETS, BUILDING_DEFS, levelTitle, jobTitle, nextLevelAt, canTakeJob, fmtHour, sentenceHours, bailFor, makeExam, gradeExam, examBlocked, hasExam, EXAM_PASS, EXAM_QUESTIONS } from '@vida/shared';
 
 const money = (v) => '§ ' + Math.round(v).toLocaleString('es');
 
@@ -93,7 +93,7 @@ export function openJobs(scene) {
     const grid = h('div', { class: 'job-grid' });
     for (const id of JOB_IDS) {
       const O = JOBS[id];
-      const why = canTakeJob(id, cr.crime, scene.clock.day);
+      const why = canTakeJob(id, cr.crime, scene.clock.day) || (hasExam(id) ? examBlocked(c, id, scene.clock.day) : null);
       const mine = c.job === id;
       const pays = O.criminal ? 'Botines: tiendas y bancos' : `${money(O.levels[0].pay)}–${money(O.levels[3].pay)}/h`;
       grid.append(
@@ -111,10 +111,16 @@ export function openJobs(scene) {
               title: why || '',
               onclick: () => {
                 if (c.job && !confirmSwitch(c, id)) return;
+                // los empleos legales piden aprobar un examen
+                if (hasExam(id)) {
+                  m.close();
+                  openExam(scene, id);
+                  return;
+                }
                 if (cr.takeJob(id)) render();
               },
             },
-            mine ? 'Tu trabajo' : why ? 'No disponible' : 'Aceptar'
+            mine ? 'Tu trabajo' : why ? 'No disponible' : hasExam(id) ? 'Hacer examen' : 'Aceptar'
           ),
           why && !mine ? h('div', { class: 'job-why' }, why) : null
         )
@@ -218,4 +224,70 @@ export class JailOverlay {
   close() {
     this.el.remove();
   }
+}
+
+/**
+ * Examen para conseguir un empleo: 5 preguntas, hay que acertar 4.
+ * Si apruebas te contratan; si suspendes, puedes repetirlo mañana.
+ */
+export function openExam(scene, jobId) {
+  const cr = scene.careers;
+  const gender = scene.player.appearance.gender;
+  const blocked = examBlocked(cr.career, jobId, scene.clock.day) || canTakeJob(jobId, cr.crime, scene.clock.day);
+  if (blocked) return toast(blocked, 'warn', 3200);
+  const exam = makeExam(jobId, Math.floor(Math.random() * 1e9));
+  const answers = [];
+  const m = modal(`Examen: ${jobTitle(jobId, gender)}`, { medium: true });
+  const intro = () => {
+    m.body.innerHTML = '';
+    m.body.append(
+      h('p', {}, `Para trabajar como ${jobTitle(jobId, gender).toLowerCase()} tienes que aprobar este examen.`),
+      h('ul', { class: 'exam-rules' }, h('li', {}, `${EXAM_QUESTIONS} preguntas de opción múltiple.`), h('li', {}, `Apruebas con ${EXAM_PASS} respuestas correctas.`), h('li', {}, 'Si suspendes, podrás repetirlo mañana.')),
+      h('div', { class: 'row-end' }, h('button', { class: 'btn ghost', onclick: m.close }, 'Ahora no'), h('button', { class: 'btn primary', onclick: () => ask(0) }, 'Empezar'))
+    );
+  };
+  const ask = (i) => {
+    if (i >= exam.length) return finish();
+    const q = exam[i];
+    m.body.innerHTML = '';
+    const bar = h('div', { class: 'bar' }, h('i', { style: { width: (i / exam.length) * 100 + '%' } }));
+    const opts = h('div', { class: 'exam-opts' });
+    q.options.forEach((o, k) =>
+      opts.append(
+        h(
+          'button',
+          {
+            class: 'choice',
+            onclick: (e) => {
+              answers[i] = k;
+              opts.querySelectorAll('button').forEach((b) => (b.disabled = true));
+              const ok = k === q.answer;
+              e.currentTarget.classList.add(ok ? 'right' : 'wrong');
+              if (!ok) opts.children[q.answer].classList.add('right');
+              setTimeout(() => ask(i + 1), ok ? 650 : 1300);
+            },
+          },
+          h('span', { class: 'keycap small' }, String.fromCharCode(65 + k)),
+          h('span', { class: 'choice-label' }, o)
+        )
+      )
+    );
+    m.body.append(h('div', { class: 'muted small' }, `Pregunta ${i + 1} de ${exam.length}`), bar, h('p', { class: 'exam-q' }, q.q), opts);
+  };
+  const finish = () => {
+    const r = gradeExam(exam, answers);
+    m.body.innerHTML = '';
+    if (r.passed) {
+      m.body.append(h('div', { class: 'exam-result pass' }, h('div', { class: 'exam-score' }, `${r.correct}/${r.total}`), h('h3', {}, '¡Aprobaste!')), h('p', {}, 'Estás contratado. Ve a tu lugar de trabajo en tu horario y entra a trabajar.'));
+      cr.takeJob(jobId);
+      m.body.append(h('div', { class: 'row-end' }, h('button', { class: 'btn primary', onclick: m.close }, 'Genial')));
+    } else {
+      cr.career.examFails = { ...(cr.career.examFails || {}), [jobId]: scene.clock.day };
+      scene.saveGame();
+      m.body.append(h('div', { class: 'exam-result fail' }, h('div', { class: 'exam-score' }, `${r.correct}/${r.total}`), h('h3', {}, 'No aprobaste')), h('p', {}, `Necesitabas ${EXAM_PASS} respuestas correctas. Estudia un poco y vuelve a intentarlo mañana.`));
+      m.body.append(h('div', { class: 'row-end' }, h('button', { class: 'btn', onclick: m.close }, 'Entendido')));
+    }
+  };
+  intro();
+  return m;
 }

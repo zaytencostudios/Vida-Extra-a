@@ -13,3 +13,5 @@ export * from './items.js';
 export * from './economy.js';
 export * from './relations.js';
 export * from './net.js';
+export * from './interiors.js';
+export * from './exams.js';

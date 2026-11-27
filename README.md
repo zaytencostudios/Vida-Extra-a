@@ -302,6 +302,15 @@ Se juega mejor con el teléfono en horizontal.
 
 Limitación: los edificios de la ciudad (tiendas, oficinas…) siguen siendo sólo exteriores; tener interiores es parte de la Fase 6 (tiendas y trabajos).
 
+### ✅ Interiores de los edificios y exámenes de trabajo
+
+- **Se puede entrar a los edificios** de la ciudad (pulsa `E` en la puerta): cafeterías, panaderías, restaurantes, supermercados, mercados, farmacias, tiendas de ropa, centros comerciales, bancos, comisarías, hospitales, escuelas, oficinas, gimnasios, cines, hoteles y bibliotecas. Cada uno tiene su sala con muebles propios (estanterías, cajas registradoras, butacas y pantalla de cine, caminadoras, camillas, percheros, pupitres, cajeros automáticos…), **personal** detrás del mostrador y **clientes** que pasean o se sientan.
+- **Dentro se hace todo:** en el mostrador se compra, se usan los servicios (banco, hotel, consulta, cine, gimnasio…), se pide trabajo, se entra a trabajar y, si eres ladrón, se **asalta la caja**. Además puedes sentarte a comer en las mesas, ver la película en las butacas, correr en las caminadoras, ducharte en el gimnasio, tumbarte en una camilla, leer en la biblioteca, tomar una clase o usar los baños y el cajero automático.
+- Se sale caminando por la puerta. Con la policía detrás no puedes esconderte en un edificio, y tras un asalto sales corriendo.
+- Mientras estás dentro, la ciudad deja de dibujarse (ahorra batería), pero el reloj, las necesidades y el multijugador siguen funcionando; los demás jugadores no te ven.
+- **Exámenes de trabajo:** los empleos legales piden aprobar un examen de **5 preguntas** sobre el oficio (hay que acertar **4**). Se hace desde la bolsa de trabajo (`J`) o pidiendo trabajo en el mostrador del lugar. Si suspendes, puedes repetirlo al día siguiente. Los cajeros y empleados de banco tienen además una cuenta de cambio.
+- Código: `shared/src/interiors.js` (planos de los interiores, con pruebas de que nada se solapa y todo es accesible), `shared/src/exams.js` (preguntas), `client/src/scenes/InteriorScene.js` y `openExam` en `client/src/ui/CareerUI.js`.
+
 ### ✅ Terminado (Fase 2): multijugador
 
 - **Mundos en línea** («Crear mundo» → *Mundo en línea*): código de invitación (`ABCD-2345`), **enlace de invitación** (`?unirse=CÓDIGO`), contraseña opcional, máximo de jugadores (2–16) y permisos de construcción. «Unirse a un mundo» con código y contraseña; «Mis mundos» lista también los mundos en línea.
@@ -371,7 +380,7 @@ Limitación: los edificios de la ciudad (tiendas, oficinas…) siguen siendo só
 - **Tú también puedes atraparlos:** alcanza a un ladrón en huida y pulsa `E` (§ 100 de recompensa, o § 300+ si eres policía). Como policía, además, puedes **pedir la identificación** a los vecinos y destapar a ladrones.
 - La lógica está en `shared/src/careers.js`, con pruebas en `tests/careers.test.js`. En el cliente: `systems/Careers.js` (turnos, asaltos, cárcel), `systems/Police.js` (agentes, persecuciones, ladrones vecinos) y `ui/CareerUI.js`. Se guarda con el mundo (`career` y `crime`) en el navegador y en la nube.
 
-Pendiente para más adelante: coches patrulla e interiores de los edificios.
+Pendiente para más adelante: coches patrulla.
 
 ### ⏳ Pendiente (por fases)
 
@@ -497,4 +506,4 @@ Las claves disponibles son `building:<tipo>`, `tree:<tipo>`, `prop:<tipo>` y `ve
 - **Efectos de sonido.** Hay música, pero todavía no hay efectos de sonido (pasos, coches, puertas).
 - **Economía validada a medias.** En los mundos en línea el servidor valida el movimiento, los terrenos y las transferencias, pero el dinero de cada jugador, sus compras y sus necesidades se calculan en su navegador. La ropa comprada en tienda se guarda en el dispositivo.
 - **Vecinos en línea.** En un mundo en línea cada jugador simula los vecinos, el tráfico y la policía en su navegador (con la misma semilla y la misma hora, así que se parecen, pero no son idénticos).
-- **Edificios.** Los edificios de la ciudad no tienen interiores: al trabajar o ir a la cárcel, el personaje «entra» y se muestra un panel (los interiores llegan con la Fase 6).
+- **Interiores.** Los edificios tienen interior, pero las casas y los edificios de departamentos de los vecinos no se pueden visitar. Trabajar, dormir o la cárcel se muestran con un panel.

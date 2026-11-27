@@ -57,7 +57,7 @@ export class Life {
     if (this.activity) return this.activity.mode || 'idle';
     if (s.careers?.shift) return 'work';
     if (s.careers?.jailed) return 'jail';
-    const p = s.player;
+    const p = s.inside && s.interior?.player ? s.interior.player : s.player;
     if (p.seated) return 'sit';
     if (p.path.length || p.movedRecently) return p.running ? 'run' : 'walk';
     return 'idle';
@@ -81,8 +81,11 @@ export class Life {
     this.mood = moodFor(this.needs);
     // el cansancio extremo hace caminar más lento
     const f = speedFactor(this.needs);
-    s.player.speed = WALK_SPEED * f;
-    s.player.runSpeed = RUN_SPEED * (this.needs.energy < 8 ? 0.6 : f);
+    for (const pl of [s.player, s.interior?.player]) {
+      if (!pl) continue;
+      pl.speed = WALK_SPEED * f;
+      pl.runSpeed = RUN_SPEED * (this.needs.energy < 8 ? 0.6 : f);
+    }
     this.warnings();
   }
 
@@ -115,6 +118,7 @@ export class Life {
   /** Salud a 0: ambulancia al hospital, factura y recuperación parcial. */
   hospitalize() {
     const s = this.scene;
+    s.exitInterior?.();
     if (this.activity) this.stop(false);
     const hosp = s.map.objects.find((o) => o.type === 'hospital' && o.door);
     const bill = Math.min(HOSPITAL_BILL, s.money + (s.economy?.econ.bank || 0));

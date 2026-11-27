@@ -118,7 +118,7 @@ export class Careers {
     }
     const prev = this.career;
     // cambiar de trabajo empieza una carrera nueva (el dinero ganado se conserva en el historial)
-    this.career = { ...normalizeCareer(null), job: id, earned: prev.earned || 0 };
+    this.career = { ...normalizeCareer(null), job: id, earned: prev.earned || 0, examFails: prev.examFails || {} };
     const J = JOBS[id];
     toast(J.criminal ? `Ahora eres ${levelTitle(id, 0, this.gender).toLowerCase()}. Cuidado con la policía…` : `¡Contratado! Empiezas como ${levelTitle(id, 0, this.gender).toLowerCase()}. Turno de ${fmtHour(J.start)} a ${fmtHour(J.end)}.`, 'ok', 4200);
     this.scene.saveGame();
@@ -127,7 +127,7 @@ export class Careers {
 
   quitJob() {
     if (!this.career.job) return;
-    this.career = { ...normalizeCareer(null), earned: this.career.earned || 0 };
+    this.career = { ...normalizeCareer(null), earned: this.career.earned || 0, examFails: this.career.examFails || {} };
     toast('Has dejado tu trabajo', 'info');
     this.scene.saveGame();
   }
@@ -306,6 +306,7 @@ export class Careers {
   /** Encierra al jugador (también al cargar una partida guardada durante una condena). */
   goToJail() {
     const s = this.scene;
+    s.exitInterior?.();
     const j = this.crime.jail;
     if (!j) return;
     if (this.shift) this.endShift(false);

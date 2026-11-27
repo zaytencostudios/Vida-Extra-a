@@ -139,3 +139,42 @@ describe('ladrones y policía', () => {
     expect(chasersFor(5)).toBeGreaterThan(chasersFor(1));
   });
 });
+
+import { makeExam, gradeExam, examBlocked, hasExam, EXAM_PASS } from '../shared/src/index.js';
+describe('exámenes de trabajo', () => {
+  it('todos los empleos legales tienen examen con respuestas válidas', () => {
+    for (const id of JOB_IDS) {
+      if (JOBS[id].criminal) {
+        expect(hasExam(id)).toBe(false);
+        continue;
+      }
+      expect(hasExam(id), id).toBe(true);
+      for (let seed = 1; seed < 30; seed++) {
+        const ex = makeExam(id, seed);
+        expect(ex).toHaveLength(5);
+        expect(new Set(ex.map((q) => q.q)).size, `${id} preguntas repetidas`).toBe(5);
+        for (const q of ex) {
+          expect(q.options.length).toBeGreaterThanOrEqual(3);
+          expect(q.answer).toBeGreaterThanOrEqual(0);
+          expect(q.answer).toBeLessThan(q.options.length);
+          expect(new Set(q.options).size, `${id}: opciones repetidas en «${q.q}»`).toBe(q.options.length);
+        }
+      }
+    }
+  });
+
+  it('se aprueba con 4 de 5 y se repite al día siguiente', () => {
+    const ex = makeExam('policia', 3);
+    const good = ex.map((q) => q.answer);
+    expect(gradeExam(ex, good)).toMatchObject({ correct: 5, passed: true });
+    const oneWrong = [...good];
+    oneWrong[0] = (oneWrong[0] + 1) % ex[0].options.length;
+    expect(gradeExam(ex, oneWrong).passed).toBe(EXAM_PASS <= 4);
+    const twoWrong = [...oneWrong];
+    twoWrong[1] = (twoWrong[1] + 1) % ex[1].options.length;
+    expect(gradeExam(ex, twoWrong).passed).toBe(false);
+    expect(examBlocked({ examFails: { policia: 5 } }, 'policia', 5)).toBeTruthy();
+    expect(examBlocked({ examFails: { policia: 5 } }, 'policia', 6)).toBeNull();
+    expect(makeExam('cajero', 2)[4].q).toMatch(/cambio/);
+  });
+});

@@ -151,6 +151,7 @@ export class Economy {
   travel(dest, { fare, minutes, label }) {
     const s = this.scene;
     if (this.traveling) return;
+    s.exitInterior?.();
     if (s.police?.wanted > 0 && label !== 'taxi') return toast('Con la policía detrás no puedes subirte al autobús', 'warn');
     if (!this.pay(fare, label === 'taxi' ? 'Taxi' : 'Autobús')) return toast('No te alcanza para el pasaje', 'warn');
     this.traveling = true;

@@ -19,6 +19,7 @@ import { Multiplayer } from '../systems/Multiplayer.js';
 import { net } from '../systems/Net.js';
 import { CLOTHING } from '../art/wardrobe.js';
 import { ownsClothing, grantClothing } from '../systems/SaveSystem.js';
+import { hasInterior } from '@vida/shared';
 import { ACTIVITIES, FURNITURE_ACTIVITIES, PLACE_ACTIVITIES, PROP_ACTIVITIES, SHOPS, ITEMS, INTERACTIONS, MILESTONES, INVITES, STATUSES, FURNITURE_BY_ID, footprint, milestoneBlocked } from '@vida/shared';
 import { CameraController } from '../systems/CameraController.js';
 import { Clock } from '../systems/Clock.js';
@@ -244,6 +245,11 @@ export class WorldScene extends Phaser.Scene {
     this.police.onPlayerCaught = (stars) => this.careers.arrested(stars);
     this.police.onWantedChange = (n, prev) => {
       this.hud.setWanted(n);
+      // te buscan: a la calle (salvo mientras dura un asalto dentro)
+      if (n > 0 && this.inside && !this.careers.robbery) {
+        this.exitInterior();
+        toast('¡Sal corriendo, viene la policía!', 'warn', 2600);
+      }
       if (this.careers.jailed) return;
       if (n === 0 && prev > 0) toast('La policía ya no te busca', 'ok', 2800);
       else if (n < prev) toast(`Despistaste a algunos agentes (${'★'.repeat(n)})`, 'info', 2400);
@@ -837,6 +843,7 @@ export class WorldScene extends Phaser.Scene {
   contextAction() {
     const pl = this.player;
     if (this.isBusy() || this.careers.robbery || this.dialog.isOpen || this.build.active || this.choices.isOpen) return null;
+    if (this.inside) return this.interior?.contextAction?.() || null;
     const ev = this.police.fleeingNear(pl.x, pl.y, 1.7);
     if (ev) return { text: `Detener al ladrón`, run: () => this.careers.catchThief(ev) };
     // acompañante o pareja en casa
@@ -851,6 +858,8 @@ export class WorldScene extends Phaser.Scene {
     // junto a una puerta mandan sus opciones; a los vecinos se les puede hablar con clic
     const b = this.doorNear(pl.x, pl.y);
     if (b) {
+      // los edificios con interior se visitan por dentro (allí están el mostrador y los servicios)
+      if (hasInterior(b.type)) return { text: `Entrar a ${b.name}`, run: () => this.enterInterior(b) };
       const a = this.asAction(b.name, this.doorOptions(b));
       if (a) return a;
     }
@@ -914,6 +923,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.dialog?.isOpen) return;
     if (this.paused && a !== 'pause') return;
     if (this.isBusy() && !['pause', 'zoomIn', 'zoomOut', 'recenter'].includes(a)) return;
+    if (this.inside && ['map', 'build'].includes(a)) return toast('Sal del edificio primero', 'info', 1800);
     if (this.choices?.isOpen && a !== 'pause') return;
     if (this.build?.active) {
       if (a === 'pause') return this.build.escape();
@@ -1002,6 +1012,81 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  // ───────────── Interiores ─────────────
+
+  /** Entra en un edificio (se abre su interior encima de la ciudad). */
+  enterInterior(b) {
+    if (this.inside || this.isBusy()) return;
+    if (this.police.wanted > 0) return toast('La policía te busca: no puedes esconderte ahí', 'warn', 2600);
+    const p = this.player;
+    p.stop();
+    p.standUp();
+    p.setEmoteOff();
+    p.x = b.door.x + 0.5;
+    p.y = b.door.y + 0.5;
+    p.visible = false;
+    p.hidden = true;
+    this.inside = b;
+    this.choices.close();
+    this.cameras.main.fadeOut(220, 10, 14, 30);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+      if (this.inside !== b) return;
+      this.cameras.main.setVisible(false);
+      this.scene.launch('interior', { building: b, world: this });
+      this.interior = this.scene.get('interior');
+    });
+  }
+
+  /** Sale del edificio a la acera, frente a la puerta. */
+  exitInterior() {
+    const b = this.inside;
+    if (!b) return;
+    this.inside = null;
+    this.interior = null;
+    this.choices?.close();
+    if (this.scene.isActive('interior') || this.scene.isPaused('interior')) this.scene.stop('interior');
+    const p = this.player;
+    p.x = b.door.x + 0.5;
+    p.y = b.door.y + 0.5;
+    p.visible = true;
+    p.hidden = false;
+    p.stop();
+    p.face(2);
+    const cam = this.cameras.main;
+    cam.setVisible(true);
+    cam.fadeIn(300, 10, 14, 30);
+    this.camCtl.recenter();
+    this.world.update(this.time.now, true);
+  }
+
+  /** Bucle reducido mientras estás dentro de un edificio (la ciudad no se dibuja). */
+  updateInside(dt) {
+    const paused = this.paused;
+    if (!paused) this.clock.update(dt);
+    music.setMood(this.musicMood());
+    const p = this.player;
+    p.visible = false;
+    p.hidden = true;
+    if (!paused) {
+      this.playSeconds += dt;
+      this.mp?.update(dt);
+      this.careers?.update(dt);
+      this.life.update(dt);
+      this.economy.update();
+      this.relations.update(dt);
+    }
+    const ca = this.contextAction();
+    const prompt = ca ? (ca.key ? { key: ca.key, text: ca.text } : ca.text) : null;
+    if (this.touch) {
+      this.touch.setAction(ca?.text || null);
+      this.touch.setVisible(!this.dialog.isOpen && !this.isBusy());
+    }
+    this.needsWidget.update(this.life.needs, this.life.mood, p.appearance.gender);
+    const jobLabel = this.careers.title();
+    if (this.hud.jobEl.textContent !== jobLabel) this.hud.setJob(jobLabel, this.careers.job?.criminal);
+    this.hud.update({ clock: this.clock, weather: this.weather, player: p, district: this.inside?.name || '', fps: this.game.loop.actualFps, prompt, markers: [] });
+  }
+
   /** Ambiente musical según el momento: menú, día, noche, lluvia o persecución. */
   musicMood() {
     if (this.mode === 'menu') return 'menu';
@@ -1067,6 +1152,7 @@ export class WorldScene extends Phaser.Scene {
     const dt = Math.min(0.05, deltaMs / 1000);
     this.elapsed += dt;
     if (!this.clock) return;
+    if (this.inside) return this.updateInside(dt);
     const paused = this.paused;
     if (!paused) this.clock.update(dt);
 
@@ -1168,6 +1254,10 @@ export class WorldScene extends Phaser.Scene {
     this.choices?.close();
     this.touch?.destroy();
     this.mp?.destroy();
+    if (this.inside) {
+      this.inside = null;
+      this.scene.stop('interior');
+    }
     if (this.build?.active) this.build.exit();
     if (this.onUnload) window.removeEventListener('beforeunload', this.onUnload);
     document.querySelectorAll('.modal-backdrop').forEach((m) => m.remove());

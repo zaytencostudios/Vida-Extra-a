@@ -6,6 +6,7 @@ import '@fontsource/inter/600.css';
 import './styles/main.css';
 import { BootScene } from './scenes/BootScene.js';
 import { WorldScene } from './scenes/WorldScene.js';
+import { InteriorScene } from './scenes/InteriorScene.js';
 import { isTouch } from './systems/Touch.js';
 
 if (isTouch()) document.body.classList.add('touch');
@@ -24,7 +25,7 @@ const game = new Phaser.Game({
   },
   fps: { target: 60, smoothStep: true },
   input: { mouse: { preventDefaultWheel: true }, activePointers: 3 },
-  scene: [BootScene, WorldScene],
+  scene: [BootScene, WorldScene, InteriorScene],
 });
 
 // Acceso de depuración desde la consola del navegador
